@@ -17,7 +17,7 @@ module Airtable
       upload_multiple(record.class.where(id: record.id))
     end
 
-    def upload_multiple(records)
+    def upload_multiple(records, retrying: false)
       return unless records.exists?
 
       data = records.with_attached_image.map { |record| prepare_record(record) }
@@ -30,9 +30,14 @@ module Airtable
         end
       end
     rescue Airtable::DataError => e
-      raise unless e.matches_error_type?("ROW_DOES_NOT_EXIST")
-
-      AirtableCleanupJob.perform_later(user, e.messages.filter_map { |m| m[/rec\S*/, 0] })
+      if e.matches_error_type?("ROW_DOES_NOT_EXIST")
+        AirtableCleanupJob.perform_later(user, e.messages.filter_map { |m| m[/rec\S*/, 0] })
+      elsif !retrying && e.matches_error_type?("INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND")
+        reset_table
+        upload_multiple(records, retrying: true)
+      else
+        raise
+      end
     end
 
     def download(airtable_id)

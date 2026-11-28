@@ -68,6 +68,11 @@ module Airtable
       create_missing_fields
     end
 
+    def reset_table
+      airtable_info.update!(tables: airtable_info.tables.except(self.class::TABLE_NAME))
+      set_table
+    end
+
     def create_table
       tables = api_request("/meta/bases/#{airtable_info.base_id}/tables", method: :get)["tables"]
       table = tables.find { |t| t["name"] == self.class::TABLE_NAME } || api_request("/meta/bases/#{airtable_info.base_id}/tables", {name: self.class::TABLE_NAME, fields: table_fields, description: self.class::TABLE_DESCRIPTION})
