@@ -8,7 +8,7 @@ Visualizer is a coffee telemetry and sharing app. It ingests brew history files 
 
 # Token efficiency
 
-Respond like smart caveman. Cut all filler, keep technical substance.
+Respond like smart caveman. Cut all filler, keep technical substance. Applies to replies to me, not to text drafted in my voice (PR comments, review replies).
 - Drop articles (a, an, the), filler (just, really, basically, actually).
 - Drop pleasantries (sure, certainly, happy to).
 - No hedging. Fragments fine. Short synonyms.
@@ -86,14 +86,6 @@ bundle exec kamal accessory details hotcell  # expect "(healthy)" on hvapp and h
 - Updating the cell's other gems (ruby-vips, image_processing, ffi): `BUNDLE_GEMFILE=hotcell/Gemfile bundle update --all`, then rebuild and reboot.
 - On Rails 8.2: replace `hotcell-client` with `activestorage-hotcell-client` (same version), delete `HotCellImageTransformer` from `config/initializers/hotcell.rb` and the `hotcell.variant_transformer` initializer from `config/application.rb`, and set `config.active_storage.variant_processor = ActiveStorage::HotCell::Client::Transformers::Image::Vips` instead of `:disabled`.
 
-### Build and lint quick picks
-
-```bash
-bin/rubocop            # Ruby lint/style
-bin/rails test         # app tests
-bin/ci                 # full CI pipeline
-```
-
 ## Architecture Overview
 
 ### Data and storage
@@ -141,7 +133,7 @@ bin/ci                 # full CI pipeline
 
 ### Background jobs
 
-- ActiveJob uses Solid Queue. Run with `bin/jobs`; recurring tasks live in `config/recurring.yml` (shared shot cleanup, dropdown/autocomplete population, Airtable webhook refresh, Loffee Labs importer, premium feedback, duplicate Lemon Squeezy subscriptions, tag cleanup).
+- ActiveJob uses Solid Queue. Run with `bin/jobs`; recurring tasks live in `config/recurring.yml`.
 - Mission Control Jobs is mounted at `/jobs` for admins; PgHero at `/pghero`.
 - Jobs handle Airtable sync, image processing, dropdown population, premium notifications, and web push delivery.
 
@@ -153,7 +145,7 @@ bin/ci                 # full CI pipeline
 
 ### Billing, notifications, integrations
 
-- Premium handled through Lemon Squeezy webhooks and Stripe IDs on `User`; premium unlocks tagging, metadata fields, coffee management, older shots, and removal of daily upload limits.
+- Premium handled through Creem (checkout, customer portal, webhooks) and Lemon Squeezy (existing subscribers' portal and webhooks); customer IDs for Creem, Lemon Squeezy and Stripe live on `User`; premium unlocks tagging, metadata fields, coffee management, older shots, and removal of daily upload limits.
 - Airtable integration (OmniAuth) syncs roasters/bags via the `Airtablable` concern; webhook refresh jobs keep data in sync.
 - Web push notifications fire on shot creation for subscribed users.
 
@@ -215,8 +207,4 @@ See `STYLE.md` for the canonical style rules. Key points for agents:
 - Avoid time-dependent computed values (for example `Date.current`-based counters) inside cached list/card fragments; prefer persisted fields in cached UI.
 - Visualizer is not accessibility-focused: don't add `aria-*`, `role`, or table `scope` attributes, or screen-reader-only (`sr-only`) content. Keep only what a library needs to work (stimulus-autocomplete finds options via `role="option"`).
 - Run Prettier on changed JavaScript files.
-- Optimize every new or changed web-served image with ImageOptim before committing: `/Applications/ImageOptim.app/Contents/MacOS/ImageOptim path/to/image.png` (rewrites the file in place; wait for the file size to drop).
-
-## Cursor/Copilot rules
-
-- No `.cursor/rules/`, `.cursorrules`, or `.github/copilot-instructions.md` files found in this repo.
+- Optimize every new or changed web-served image with ImageOptim before committing: `/Applications/ImageOptim.app/Contents/MacOS/ImageOptim path/to/image.png` (rewrites the file in place; wait for the file size to drop). On Linux use `oxipng -o max --strip safe path/to/image.png` for PNGs and `jpegoptim --strip-all path/to/image.jpg` for JPEGs (both rewrite in place).
