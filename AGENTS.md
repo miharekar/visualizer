@@ -110,9 +110,32 @@ bundle exec kamal accessory details hotcell  # expect "(healthy)" on hvapp and h
 - `Shot` is the core brew record with profile metadata, attachments, tags, and optional `ShotInformation` JSON for charting.
 - `ShotInformation` stores parsed brew data, profile fields, and parser metadata (`parser_name` detects Decent/Beanconqueror/Gaggiuino/GaggiMate/SEP CSV).
 - `CoffeeBag` belongs to a `Roaster`; canonical roaster/bag records back autocomplete and community sharing.
-- Coffee bag freezer lifecycle uses `frozen_date` and `defrosted_date` naming consistently across model/controller/views/API.
+- Coffee bag freezer lifecycle uses `frozen_date` and `defrosted_date` naming consistently across model/controller/views/API. Freezer events are `freezer.put_in` and `freezer.take_out`.
 - `SharedShot` issues short codes for public shares and Beanconqueror deep links; `ShotTag`/`Tag` provide tagging.
 - `Update`, `Stats`, `YearlyBrew`, and `Community` controllers back the public change log and discovery pages.
+
+### State machines
+
+Conventions are in `STYLE.md` (State). Every machine, where its rules live:
+
+| Machine | States | Stored in | Owner | Guard | Side effects | Tests |
+|---|---|---|---|---|---|---|
+| Account | unconfirmed, active, disabled | `users.confirmed_at`, `users.disabled_at` | `User#confirm`, `User#disabled?`, `Authentication` | none | disabling makes profile and shots private; the daily cleanup disables stale unconfirmed users with shots and deletes the rest | `test/controllers/unconfirmed_user_test.rb`, `test/controllers/disabled_user_test.rb` |
+| Premium | supporter, expiring, lapsed | `users.premium_expires_at`, `users.supporter` | `User#premium?`, `CreemWebhookHandler`, `LemonSqueezyWebhookHandler` | none | `PremiumFeedbackJob` emails lapsed users | `test/controllers/premium_controller_test.rb` |
+| Coffee management | off, on (gated by `premium?`) | `users.coffee_management_enabled` | `User#coffee_management_enabled?` | none | `DisableExpiredPremiumCoffeeManagementJob` switches it off after expiry; `CoffeeManagementUpdateJob` links or unlinks bags | `test/models/user_test.rb` |
+| Journal access | boolean, gated by `premium?` | `users.journal_enabled` | `User` | none | none | none |
+| Coffee bag freezer | fresh, frozen, defrosted | `frozen_date`, `defrosted_date` | `CoffeeBag::Freezer` | PORO guards + date validation | none; `by_brewability` restates the rule in SQL | `test/models/coffee_bag/freezer_test.rb` |
+| Coffee bag archive | active, archived | `archived_at` | `CoffeeBag#archive`, `#restore` | method guards | YearlyBrew counts bags archived per year | `test/models/coffee_bag_test.rb` |
+| Share code | active, deleted | `shared_shots.created_at` | `SharedShotCleanupJob` | none | hourly cleanup deletes codes older than 1 h, so they work for 1-2 h (kept on purpose, `openapi.yaml` documents it) | `test/jobs/shared_shot_cleanup_job_test.rb` |
+| Scraper progress | starting, fetching, retrying, extracting, finalizing | step name strings | `CoffeeBagScraper` | none | ActionCable broadcasts; the step list is duplicated in the scraper, `coffee_bag_scraper_controller.js` and `coffee_bags/_form.html.erb` | `test/lib/coffee_bag_scraper_test.rb` |
+| Journal cell (JS) | clean, unsaved, saving, failed; saving and failed imply unsaved | `data-unsaved`, `data-saving`, `data-failed` | `journal_table_controller.js` | none | `journal_navigation_controller.js` waits while any cell is saving | `test/javascript/journal_table_controller_test.mjs`, browser tests |
+
+Gotchas:
+
+- Never define `freeze` or `frozen?`. ActiveRecord freezes a record after a rolled-back save when `frozen?` returns true.
+- `where.not(id: X.select(:fk))` matches nothing when `fk` can be NULL. Use `where.missing(:association)`.
+- `where.not(col: value)` drops NULLs. Use `IS DISTINCT FROM` when NULL rows should match.
+- Webhooks are triggers. Fetch the provider's current state instead of trusting the snapshot inside the event.
 
 ### Ingestion & API
 
