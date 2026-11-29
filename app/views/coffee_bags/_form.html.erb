@@ -18,11 +18,9 @@
                     <div data-coffee-bag-scraper-target="progressBar" style="width: 0%" class="bg-terracotta-500 h-2 rounded-full"></div>
                   </div>
                   <ol class="mt-3 hidden items-center justify-between gap-3 text-sm font-medium sm:flex">
-                    <li data-step="starting" class="text-neutral-500 dark:text-neutral-400"><span data-step-label>Starting</span></li>
-                    <li data-step="fetching" class="text-center text-neutral-500 dark:text-neutral-400"><span data-step-label>Fetching page</span></li>
-                    <li data-step="retrying" class="hidden text-center text-neutral-500 dark:text-neutral-400"><span data-step-label>Retrying in browser mode</span></li>
-                    <li data-step="extracting" class="text-center text-neutral-500 dark:text-neutral-400"><span data-step-label>AI extraction</span></li>
-                    <li data-step="finalizing" class="text-right text-neutral-500 dark:text-neutral-400"><span data-step-label>Applying</span></li>
+                    <% CoffeeBagScraper::STEPS.each_with_index do |(step, options), index| %>
+                      <li data-step="<%= step %>" data-progress="<%= options[:progress] %>" class="<%= class_names({"hidden" => step == "retrying", "text-center" => index.positive? && index < CoffeeBagScraper::STEPS.size - 1, "text-right" => index == CoffeeBagScraper::STEPS.size - 1}, "text-neutral-500 dark:text-neutral-400") %>"><span data-step-label><%= options[:label] %></span></li>
+                    <% end %>
                   </ol>
                 </div>
               </div>

@@ -6,6 +6,13 @@ class CoffeeBagScraper
     /access from your area has been temporarily limited/i
   ].freeze
   BLOCKED_RESPONSE_CLASSES = [Net::HTTPTooManyRequests].freeze
+  STEPS = {
+    "starting" => {label: "Starting", progress: 10},
+    "fetching" => {label: "Fetching page", progress: 35},
+    "retrying" => {label: "Retrying in browser mode", progress: 50},
+    "extracting" => {label: "AI extraction", progress: 75},
+    "finalizing" => {label: "Applying", progress: 90}
+  }.freeze
 
   attr_reader :user, :url, :request_id
 
@@ -24,6 +31,7 @@ class CoffeeBagScraper
   private
 
   def run_step(status)
+    STEPS.fetch(status)
     CoffeeBagScraperChannel.broadcast_to(user, {request_id:, status:})
     yield
   end

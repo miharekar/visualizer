@@ -29,4 +29,19 @@ class CoffeeBagScraperTest < ActiveSupport::TestCase
 
     assert_equal "crawlbase content", scraper.__send__(:page_content, "https://93.184.216.34")
   end
+
+  test "run_step raises KeyError for an unknown step" do
+    scraper = CoffeeBagScraper.new(create(:user), "https://93.184.216.34", "request-id")
+
+    assert_raises(KeyError) { scraper.__send__(:run_step, "bogus") { flunk } }
+  end
+
+  test "run_step broadcasts a known step" do
+    user = create(:user)
+    scraper = CoffeeBagScraper.new(user, "https://93.184.216.34", "request-id")
+
+    assert_broadcast_on(CoffeeBagScraperChannel.broadcasting_for(user), {request_id: "request-id", status: "fetching"}) do
+      assert_equal :done, scraper.__send__(:run_step, "fetching") { :done }
+    end
+  end
 end

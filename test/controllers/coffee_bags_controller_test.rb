@@ -22,6 +22,18 @@ class CoffeeBagsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "<p><strong>Chocolate</strong></p>", @coffee_bag.reload.rich_text_html(:notes)
   end
 
+  test "new form renders the scraper steps from CoffeeBagScraper::STEPS" do
+    get new_coffee_bag_url
+
+    assert_response :success
+    assert_equal CoffeeBagScraper::STEPS.keys, css_select("li[data-step]").pluck("data-step")
+    assert_equal CoffeeBagScraper::STEPS.values.map { it[:progress].to_s }, css_select("li[data-step]").pluck("data-progress")
+    assert_equal CoffeeBagScraper::STEPS.values.pluck(:label), css_select("li[data-step]").map { it.text }
+    assert_select "li[data-step=retrying].hidden", count: 1
+    assert_select "li[data-step=starting]:not(.text-center):not(.text-right):not(.hidden)"
+    assert_select "li[data-step=finalizing].text-right"
+  end
+
   test "scrape info rejects malformed URLs" do
     assert_no_enqueued_jobs do
       post scrape_info_coffee_bags_url, params: {url: "-lerida?srsltid=tracking", request_id: "request-id"}, as: :json

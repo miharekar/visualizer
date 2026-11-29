@@ -2,8 +2,6 @@ import { Controller } from "@hotwired/stimulus"
 import consumer from "channels/consumer"
 
 const LOADING_CLASSES = ["opacity-50", "cursor-wait"]
-const STEP_ORDER = ["starting", "fetching", "retrying", "extracting", "finalizing"]
-const PROGRESS_WIDTHS = { starting: 10, fetching: 35, retrying: 50, extracting: 75, finalizing: 90 }
 const STEP_CLASSES = { idle: ["text-neutral-500", "dark:text-neutral-400"], active: ["text-terracotta-600", "dark:text-terracotta-400"], complete: ["line-through", "text-neutral-400", "dark:text-neutral-500"] }
 const FORM_ELEMENT_SELECTOR = "input, select, textarea, button"
 
@@ -16,6 +14,7 @@ export default class extends Controller {
     this.hideProgressTimeout = null
     this.formElements = [...this.element.querySelectorAll(FORM_ELEMENT_SELECTOR)]
     this.stepElements = [...this.progressTarget.querySelectorAll("[data-step]")]
+    this.stepOrder = this.stepElements.map(element => element.dataset.step)
     this.resetSubscriptionReady()
     this.createSubscription()
   }
@@ -82,7 +81,7 @@ export default class extends Controller {
 
     this.clearProgressTimeout()
     this.progressTarget.classList.remove("hidden")
-    this.progressBarTarget.style.width = `${PROGRESS_WIDTHS[step] || 0}%`
+    this.progressBarTarget.style.width = `${this.stepElements.find(element => element.dataset.step === step)?.dataset.progress || 0}%`
     this.stepElements.forEach(element => this.renderStep(element, step))
   }
 
@@ -147,8 +146,8 @@ export default class extends Controller {
 
   renderStep(element, currentStep) {
     const step = element.dataset.step
-    const currentIndex = STEP_ORDER.indexOf(currentStep)
-    const stepIndex = STEP_ORDER.indexOf(step)
+    const currentIndex = this.stepOrder.indexOf(currentStep)
+    const stepIndex = this.stepOrder.indexOf(step)
 
     element.classList.toggle("hidden", step === "retrying" && !this.didRetry)
     if (stepIndex < currentIndex) this.setStepState(element, "complete")
