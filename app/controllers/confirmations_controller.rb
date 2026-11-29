@@ -16,7 +16,11 @@ class ConfirmationsController < ApplicationController
   end
 
   def create
-    ConfirmationsMailer.confirm(Current.user).deliver_later
-    redirect_to root_url, notice: "Confirmation email sent. Check your inbox."
+    if Current.user.unconfirmed?
+      ConfirmationsMailer.confirm(Current.user).deliver_later
+      redirect_to root_url, notice: "Confirmation email sent. Check your inbox."
+    else
+      redirect_to root_url, notice: "Your email is already confirmed."
+    end
   end
 end

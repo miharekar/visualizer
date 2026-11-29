@@ -22,6 +22,18 @@ class UnconfirmedUserTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_url
   end
 
+  test "active user can't resend the confirmation email" do
+    active = create(:user)
+    sign_in(active)
+
+    assert_no_enqueued_emails do
+      post confirmations_url
+    end
+
+    assert_redirected_to root_url
+    assert_equal "Your email is already confirmed.", flash[:notice]
+  end
+
   test "confirmation link confirms user" do
     sign_in(@user)
     get confirmation_url(@user.generate_token_for(:email_confirmation))
