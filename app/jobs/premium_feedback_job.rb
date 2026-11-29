@@ -15,7 +15,7 @@ class PremiumFeedbackJob < ApplicationJob
 
   def expired_users_without_feedback
     User
-      .where(premium_expires_at: ..3.days.ago)
+      .where(supporter: false, premium_expires_at: ..3.days.ago)
       .where.not("COALESCE(communication, '[]'::jsonb) @> :value::jsonb", value: "[\"#{EMAIL}\"]")
   end
 end

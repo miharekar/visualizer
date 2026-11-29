@@ -121,7 +121,7 @@ Conventions are in `STYLE.md` (State). Every machine, where its rules live:
 | Machine | States | Stored in | Owner | Guard | Side effects | Tests |
 |---|---|---|---|---|---|---|
 | Account | unconfirmed, active, disabled | `users.confirmed_at`, `users.disabled_at` | `User#confirm`, `User#disabled?`, `Authentication` | none | disabling makes profile and shots private; the daily cleanup disables stale unconfirmed users with shots and deletes the rest | `test/controllers/unconfirmed_user_test.rb`, `test/controllers/disabled_user_test.rb` |
-| Premium | supporter, expiring, lapsed | `users.premium_expires_at`, `users.supporter` | `User#premium?`, `CreemWebhookHandler`, `LemonSqueezyWebhookHandler` | none | `PremiumFeedbackJob` emails lapsed users | `test/controllers/premium_controller_test.rb` |
+| Premium | supporter, expiring, lapsed | `users.premium_expires_at`, `users.supporter` | `User#premium?`, `CreemWebhookHandler`, `LemonSqueezyWebhookHandler` | none | `PremiumFeedbackJob` emails lapsed users, never supporters | `test/controllers/premium_controller_test.rb`, `test/jobs/premium_feedback_job_test.rb` |
 | Coffee management | off, on (gated by `premium?`) | `users.coffee_management_enabled` | `User#coffee_management_enabled?` | none | `DisableExpiredPremiumCoffeeManagementJob` switches it off after expiry; `CoffeeManagementUpdateJob` links or unlinks bags | `test/models/user_test.rb` |
 | Journal access | boolean, gated by `premium?` | `users.journal_enabled` | `User` | none | none | none |
 | Coffee bag freezer | fresh, frozen, defrosted | `frozen_date`, `defrosted_date` | `CoffeeBag::Freezer` | PORO guards + date validation | none; `by_brewability` restates the rule in SQL | `test/models/coffee_bag/freezer_test.rb` |

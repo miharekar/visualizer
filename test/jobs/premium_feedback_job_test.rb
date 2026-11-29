@@ -20,4 +20,14 @@ class PremiumFeedbackJobTest < ActiveJob::TestCase
       assert_equal [], standard_user.reload.communication
       assert_equal [], supporter.reload.communication
     end
+
+  test "skips supporters whose premium expiry is old" do
+    supporter = create(:user, supporter: true, premium_expires_at: 4.days.ago)
+
+    assert_no_enqueued_jobs only: ActionMailer::MailDeliveryJob do
+      PremiumFeedbackJob.perform_now
+    end
+
+    assert_equal [], supporter.reload.communication
+  end
 end
