@@ -1,6 +1,8 @@
 require "resolv"
 
 class User < ApplicationRecord
+  self.ignored_columns += %w[coffee_management_enabled]
+
   include Sluggable
   include VariableImageAttachment
   slug_from :name
@@ -35,7 +37,11 @@ class User < ApplicationRecord
 
   enum :account_status, %w[unconfirmed active disabled].index_with(&:itself), validate: true
 
+  enum :subscription_status, %w[trialing active canceling past_due paused ended].index_with(&:itself), prefix: :subscription, validate: {allow_nil: true}
+  enum :coffee_management, %w[off on suspended].index_with(&:itself), prefix: true, validate: true
+
   validates :account_status, transition: {allowed: User::Account::TRANSITIONS}
+  validates :coffee_management, transition: {allowed: User::Subscription::COFFEE_MANAGEMENT_TRANSITIONS}
   validates :email, presence: true, uniqueness: true, format: {with: /\A.*@.*\z/, message: "must be valid"}
   validate :email_domain_must_receive_mail, on: :create, if: -> { Rails.env.production? }
   validates :password, length: {minimum: 8}, if: :password_digest_changed?
@@ -48,13 +54,15 @@ class User < ApplicationRecord
   before_validation :set_default_unsubscribed_from, on: :create
   before_validation :make_private, if: :disabled?
   after_update_commit :reflect_public_to_shots, if: -> { saved_change_to_public? }
-  after_update_commit :update_coffee_management, if: -> { saved_change_to_coffee_management_enabled? }
+  after_update_commit :update_coffee_management, if: :saved_change_to_coffee_management?
+  after_update_commit :resume_premium_features, if: :premium_regained?
   after_update_commit :update_date_format_on_shots, if: -> { coffee_management_enabled? && saved_change_to_date_format? }
 
   generates_token_for :unsubscribe
   generates_token_for :email_confirmation, expires_in: User::Account::CONFIRMATION_WINDOW
 
   delegate :confirm, :disable, :enable, to: :account
+  delegate :premium?, :can_manage_premium?, to: :subscription
 
   scope :visible, -> { where(public: true) }
   scope :visible_or_id, ->(id) { id ? where(public: true).or(where(id:)) : where(public: true) }
@@ -110,8 +118,8 @@ class User < ApplicationRecord
     User::Account.new(self)
   end
 
-  def premium?
-    premium_expires_at&.future? || supporter
+  def subscription
+    User::Subscription.new(self)
   end
 
   def has_airtable?
@@ -123,15 +131,11 @@ class User < ApplicationRecord
   end
 
   def coffee_management_enabled?
-    premium? && coffee_management_enabled
+    premium? && coffee_management_on?
   end
 
   def journal_enabled?
     premium? && journal_enabled
-  end
-
-  def can_manage_premium?
-    creem_customer_id.present? || lemon_squeezy_customer_id.present?
   end
 
   def wants_fahrenheit?
@@ -201,6 +205,18 @@ class User < ApplicationRecord
     CoffeeManagementUpdateJob.perform_later(self)
   end
 
+  def premium_regained?
+    premium? && !(premium_expires_at_before_last_save&.future? || supporter_before_last_save)
+  end
+
+  def resume_premium_features
+    if coffee_management_suspended?
+      subscription.resume
+    elsif coffee_management_on? && !saved_change_to_coffee_management?
+      update_coffee_management
+    end
+  end
+
   def update_date_format_on_shots
     CoffeeBag.refresh_shot_values_later_bulk(coffee_bags.select(:id))
   end
@@ -217,7 +233,7 @@ end
 #  beta                       :boolean          default(FALSE), not null
 #  chart_settings             :jsonb
 #  coffee_bag_metadata_fields :jsonb
-#  coffee_management_enabled  :boolean          default(FALSE), not null
+#  coffee_management          :enum             default("off"), not null
 #  communication              :jsonb
 #  confirmed_at               :datetime
 #  date_format                :string
@@ -235,6 +251,7 @@ end
 #  shot_metadata_fields       :jsonb
 #  skin                       :string
 #  slug                       :string
+#  subscription_status        :enum
 #  supporter                  :boolean          default(FALSE), not null
 #  temperature_unit           :string
 #  timezone                   :string

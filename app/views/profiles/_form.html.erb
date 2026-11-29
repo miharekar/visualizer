@@ -86,10 +86,10 @@
             <% if profile.premium? %>
               <div class="flex items-start">
                 <div class="flex h-5 items-center">
-                  <%= f.check_box :coffee_management_enabled, class: "standard-checkbox size-4 cursor-pointer" %>
+                  <%= f.check_box :coffee_management, {checked: !profile.coffee_management_off?, class: "standard-checkbox size-4 cursor-pointer"}, "on", "off" %>
                 </div>
                 <div class="ml-3 text-sm">
-                  <%= f.label :coffee_management_enabled, "Coffee Management", class: "font-medium text-neutral-700 dark:text-neutral-300" %>
+                  <%= f.label :coffee_management, "Coffee Management", class: "font-medium text-neutral-700 dark:text-neutral-300" %>
                   <p class="text-neutral-500 dark:text-neutral-400">
                     Enable coffee management of roasters and coffee bags.
                   </p>

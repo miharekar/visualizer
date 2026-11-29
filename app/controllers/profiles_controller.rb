@@ -44,10 +44,12 @@ class ProfilesController < ApplicationController
   def profile_params
     allowed_params = %i[avatar name timezone temperature_unit date_format skin public hide_shot_times beta unified_chart]
     allowed_params << %i[github supporter developer] if Current.user.admin?
-    allowed_params << %i[coffee_management_enabled journal_enabled] if Current.user.premium?
+    allowed_params << %i[coffee_management journal_enabled] if Current.user.premium?
     notification_settings = {unsubscribed_from: User::EMAIL_NOTIFICATIONS - (params[:user][:email_notifications] || [])}
 
-    params.expect(user: allowed_params).merge(chart_settings).merge(notification_settings)
+    permitted = params.expect(user: allowed_params)
+    permitted.delete(:coffee_management) unless %w[on off].include?(permitted[:coffee_management])
+    permitted.merge(chart_settings).merge(notification_settings)
   end
 
   def chart_settings

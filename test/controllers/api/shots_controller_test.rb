@@ -14,7 +14,7 @@ module Api
     end
 
     test "coffee assignment rejects another owner's bag atomically" do
-      premium_user.update!(coffee_management_enabled: true)
+      premium_user.update!(coffee_management: "on")
       shot = create(:shot, user: premium_user, tag_list: "original")
       other_bag = create(:coffee_bag)
 

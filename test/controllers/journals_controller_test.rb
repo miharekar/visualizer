@@ -129,7 +129,7 @@ class JournalsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "coffee and grinder dropdowns can overflow their dialog" do
-    @user.update!(coffee_management_enabled: true)
+    @user.update!(coffee_management: "on")
     %w[coffee grinder_model].each do |field|
       get edit_journal_url, params: {ids: [@shot.id], field:}
       assert_response :success
@@ -224,7 +224,7 @@ class JournalsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "text/plain", response.media_type
     assert_equal "18", @shot.reload.bean_weight
 
-    @user.update!(coffee_management_enabled: true)
+    @user.update!(coffee_management: "on")
     patch journal_url, params: {ids: [@shot.id], field: "coffee", value: create(:coffee_bag).id, editor: true}, headers: stream_headers
     assert_response :unprocessable_content
     assert_select "turbo-stream[action='replace'][target='journal-editor'] p", text: "Choose a coffee bag"
@@ -232,7 +232,7 @@ class JournalsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "coffee saves refresh only the coffee cell" do
-    @user.update!(coffee_management_enabled: true)
+    @user.update!(coffee_management: "on")
     bag = create(:coffee_bag, roaster: create(:roaster, user: @user))
     patch journal_url, params: {ids: [@shot.id], field: "coffee", value: bag.id, editor: true}, headers: stream_headers
     assert_response :success
@@ -246,7 +246,7 @@ class JournalsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "coffee editor lists active bags plus current ones" do
-    @user.update!(coffee_management_enabled: true)
+    @user.update!(coffee_management: "on")
     roaster = create(:roaster, user: @user)
     current = create(:coffee_bag, roaster:, name: "Current", archived_at: Time.current)
     active = create(:coffee_bag, roaster:, name: "Active")
@@ -261,7 +261,7 @@ class JournalsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "coffee modal only accepts bag ID and blank bulk selection cannot detach bags" do
-    @user.update!(coffee_management_enabled: true)
+    @user.update!(coffee_management: "on")
     bag = create(:coffee_bag, roaster: create(:roaster, user: @user))
     @shot.update!(coffee_bag: bag)
     other = create(:shot, user: @user, coffee_bag: bag)
@@ -361,7 +361,7 @@ class JournalsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "coffee and tag filters are listed with a clear link and unknown bags are ignored" do
-    @user.update!(coffee_management_enabled: true)
+    @user.update!(coffee_management: "on")
     bag = create(:coffee_bag, roaster: create(:roaster, user: @user))
     @shot.update!(coffee_bag: bag, tag_list: "daily")
     get shots_url, params: {coffee_bag: bag.id, tags: "daily", q: "Kenya"}
@@ -556,7 +556,7 @@ class JournalsControllerTest < ActionDispatch::IntegrationTest
     @user.update!(journal_columns: %w[coffee profile_title])
     assert_equal %w[bean_brand bean_type profile_title], Journal.new(@user).visible_columns
 
-    @user.update!(coffee_management_enabled: true, journal_columns: %w[bean_brand profile_title roast_date bean_type])
+    @user.update!(coffee_management: "on", journal_columns: %w[bean_brand profile_title roast_date bean_type])
     journal = Journal.new(@user)
     assert_equal %w[espresso_enjoyment start_time coffee profile_title bean_weight grinder_setting grinder_model drink_weight duration actions], journal.default_columns
     assert_equal %w[coffee profile_title], journal.visible_columns

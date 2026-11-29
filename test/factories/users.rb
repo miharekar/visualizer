@@ -7,7 +7,6 @@ FactoryBot.define do
     beta { false }
     supporter { false }
     developer { false }
-    coffee_management_enabled { false }
     unified_chart { false }
     confirmed_at { Time.current }
     account_status { "active" }
@@ -36,7 +35,7 @@ FactoryBot.define do
 
     trait :with_coffee_management do
       premium
-      coffee_management_enabled { true }
+      coffee_management { "on" }
     end
 
     trait :with_shot_metadata do

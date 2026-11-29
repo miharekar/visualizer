@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_100001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_100002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "dblink"
   enable_extension "pg_catalog.plpgsql"
@@ -22,6 +22,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_100001) do
   # Custom types defined in this database.
   # Note that some types may not work with other database engines. Be careful if changing database.
   create_enum "user_account_status", ["unconfirmed", "active", "disabled"]
+  create_enum "user_coffee_management", ["off", "on", "suspended"]
+  create_enum "user_subscription_status", ["trialing", "active", "canceling", "past_due", "paused", "ended"]
 
   create_table "action_text_rich_texts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "name", null: false
@@ -372,6 +374,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_100001) do
     t.jsonb "journal_columns"
     t.datetime "confirmed_at"
     t.enum "account_status", default: "unconfirmed", null: false, enum_type: "user_account_status"
+    t.enum "coffee_management", default: "off", null: false, enum_type: "user_coffee_management"
+    t.enum "subscription_status", enum_type: "user_subscription_status"
     t.index ["creem_customer_id"], name: "index_users_on_creem_customer_id", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["lemon_squeezy_customer_id"], name: "index_users_on_lemon_squeezy_customer_id", unique: true

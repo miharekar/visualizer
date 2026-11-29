@@ -25,6 +25,40 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     assert_saved_avatar_rendered
   end
 
+  test "update toggles coffee management for premium users" do
+    @user.update!(premium_expires_at: 1.week.from_now)
+
+    patch profile_url, params: {user: {coffee_management: "on"}}
+    assert @user.reload.coffee_management_on?
+
+    patch profile_url, params: {user: {coffee_management: "off"}}
+    assert @user.reload.coffee_management_off?
+  end
+
+  test "update ignores any coffee management value other than on or off" do
+    @user.update!(premium_expires_at: 1.week.from_now, coffee_management: "on")
+
+    patch profile_url, params: {user: {coffee_management: "suspended"}}
+    assert @user.reload.coffee_management_on?
+
+    patch profile_url, params: {user: {coffee_management: "bogus"}}
+    assert @user.reload.coffee_management_on?
+  end
+
+  test "update ignores coffee management for non-premium users" do
+    patch profile_url, params: {user: {coffee_management: "on"}}
+
+    assert @user.reload.coffee_management_off?
+  end
+
+  test "edit shows coffee management checked unless off" do
+    @user.update!(premium_expires_at: 1.week.from_now, coffee_management: "on")
+
+    get edit_profile_url
+
+    assert_select "input[type=checkbox][name='user[coffee_management]'][value=on][checked]"
+  end
+
   private
 
   def invalid_params

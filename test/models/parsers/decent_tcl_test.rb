@@ -95,7 +95,7 @@ module Parsers
       shot.save!
       old_id = shot.id
       assert shot.coffee_bag_id
-      user.update!(coffee_management_enabled: false)
+      user.update!(coffee_management: "off")
       shot = new_shot("test/files/20210921T085910.shot", user:)
       shot.save!
       assert_equal old_id, shot.id
