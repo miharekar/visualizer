@@ -120,7 +120,7 @@ Conventions are in `STYLE.md` (State). Every machine, where its rules live:
 
 | Machine | States | Stored in | Owner | Guard | Side effects | Tests |
 |---|---|---|---|---|---|---|
-| Account | unconfirmed, active, disabled | `users.confirmed_at`, `users.disabled_at` | `User#confirm`, `User#disabled?`, `Authentication` | none | disabling makes profile and shots private; the daily cleanup disables stale unconfirmed users with shots and deletes the rest | `test/controllers/unconfirmed_user_test.rb`, `test/controllers/disabled_user_test.rb` |
+| Account | unconfirmed → active, unconfirmed or active → disabled, disabled → active | `users.account_status` (Postgres enum), plus the `confirmed_at` fact | `User::Account` | transition validator | disabling makes profile and shots private; the daily cleanup deletes stale unconfirmed users without shots (those with shots stay unconfirmed and can resend the email) | `test/models/user/account_test.rb`, `test/controllers/unconfirmed_user_test.rb`, `test/controllers/disabled_user_test.rb`, `test/jobs/unconfirmed_user_cleanup_job_test.rb` |
 | Premium | supporter, expiring, lapsed | `users.premium_expires_at`, `users.supporter` | `User#premium?`, `CreemWebhookHandler`, `LemonSqueezyWebhookHandler` | none | `PremiumFeedbackJob` emails lapsed users, never supporters | `test/controllers/premium_controller_test.rb`, `test/jobs/premium_feedback_job_test.rb` |
 | Coffee management | off, on (gated by `premium?`) | `users.coffee_management_enabled` | `User#coffee_management_enabled?` | none | `DisableExpiredPremiumCoffeeManagementJob` switches it off after expiry; `CoffeeManagementUpdateJob` links or unlinks bags | `test/models/user_test.rb` |
 | Journal access | boolean, gated by `premium?` | `users.journal_enabled` | `User` | none | none | none |
@@ -129,6 +129,13 @@ Conventions are in `STYLE.md` (State). Every machine, where its rules live:
 | Share code | active, deleted | `shared_shots.created_at` | `SharedShotCleanupJob` | none | hourly cleanup deletes codes older than 1 h, so they work for 1-2 h (kept on purpose, `openapi.yaml` documents it) | `test/jobs/shared_shot_cleanup_job_test.rb` |
 | Scraper progress | starting, fetching, retrying, extracting, finalizing | `CoffeeBagScraper::STEPS` (label and progress per step) | `CoffeeBagScraper` | `STEPS.fetch` in `run_step` | ActionCable broadcasts (`starting` is client-only); the form renders the steps from `STEPS` and `coffee_bag_scraper_controller.js` reads order and progress from the DOM | `test/lib/coffee_bag_scraper_test.rb`, `test/javascript/coffee_bag_scraper_controller_test.mjs` |
 | Journal cell (JS) | clean, unsaved, saving, failed; saving and failed imply unsaved | `data-unsaved`, `data-saving`, `data-failed` | `journal_table_controller.js` | none | `journal_navigation_controller.js` waits while any cell is saving | `test/javascript/journal_table_controller_test.mjs`, browser tests |
+
+Adding a state:
+
+1. Add a migration with `add_enum_value :<type>, "<value>"`, on its own. Postgres can't use a new enum value inside the transaction that adds it, so any backfill goes in a second migration.
+2. Add the value to the model's `enum` list.
+3. Add its edges to `TRANSITIONS`. The graph test (`assert_transition_graph`) fails until every value has a row.
+4. Update the guards, the UI copy and this registry row.
 
 Gotchas:
 

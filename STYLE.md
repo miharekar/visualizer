@@ -271,7 +271,7 @@ Pick the storage by the shape of the state:
 | UI-only | DOM attributes owned by one controller | Stimulus controller |
 
 - Declare enums as `enum :status, %w[a b c].index_with(&:itself), validate: true`, backed by a Postgres enum type. Add `prefix:` when a value could clash with another method.
-- Put each machine in `app/models/<model>/<machine>.rb`, reached through `record.<machine>`.
+- Put each machine in `app/models/<model>/<machine>.rb` with its `TRANSITIONS` graph at the top, reached through `record.<machine>`. Back the column with `validates :status, transition: {allowed: TRANSITIONS}` so illegal moves fail even through a plain `update`.
 - Transitions are verbs that return `true` or `false` and add a readable error to `errors[:base]` when refused. Never raise for a move the user caused. Guards are `can_<event>?`, and views use the same guards.
 - Don't write state columns directly or through enum bang methods; call the transition.
 - Expose transitions as resources (`resource :archive`), not member actions.
