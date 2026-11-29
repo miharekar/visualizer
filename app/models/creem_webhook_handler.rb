@@ -12,6 +12,15 @@ class CreemWebhookHandler
     subscription_paused
     subscription_past_due
   ].freeze
+  STATUSES = {
+    "trialing" => "trialing",
+    "active" => "active",
+    "scheduled_cancel" => "canceling",
+    "past_due" => "past_due",
+    "unpaid" => "past_due",
+    "paused" => "paused",
+    "canceled" => "ended"
+  }.freeze
 
   attr_reader :payload
 
@@ -23,48 +32,37 @@ class CreemWebhookHandler
   end
 
   def handle
-    method = payload["eventType"].to_s.tr(".", "_")
-    __send__(method) if EVENTS.include?(method)
+    event = payload["eventType"].to_s.tr(".", "_")
+    sync_subscription if EVENTS.include?(event)
   end
 
   private
 
-  def checkout_completed
-    @payload = {"object" => Creem.new.get_subscription(payload.dig("object", "subscription", "id"))}
-    update_premium_expiry
-  end
-
-  def update_premium_expiry
-    user = User.find_by(creem_customer_id:) || User.find_by(id: metadata_user_id) || User.find_by(email:)
+  def sync_subscription
+    subscription = Creem.new.get_subscription(subscription_id)
+    user = find_user(subscription)
     raise Creem::UserNotFoundError unless user
 
-    user.update!(creem_customer_id:, premium_expires_at:)
-  end
-  alias_method :subscription_paid, :update_premium_expiry
-  alias_method :subscription_update, :update_premium_expiry
-  alias_method :subscription_canceled, :update_premium_expiry
-  alias_method :subscription_expired, :update_premium_expiry
-  alias_method :subscription_trialing, :update_premium_expiry
-  alias_method :subscription_scheduled_cancel, :update_premium_expiry
-  alias_method :subscription_unpaid, :update_premium_expiry
-  alias_method :subscription_active, :update_premium_expiry
-  alias_method :subscription_paused, :update_premium_expiry
-  alias_method :subscription_past_due, :update_premium_expiry
-
-  def creem_customer_id
-    payload.dig("object", "customer", "id")
+    user.subscription.sync(status: status_for(user, subscription["status"]), expires_at: Time.zone.parse(subscription["current_period_end_date"]), creem_customer_id: subscription.dig("customer", "id"))
   end
 
-  def metadata_user_id
-    payload.dig("object", "metadata", "user_id")
+  def subscription_id
+    if payload["eventType"] == "checkout.completed"
+      payload.dig("object", "subscription", "id")
+    else
+      payload.dig("object", "id")
+    end
   end
 
-  def email
-    payload.dig("object", "customer", "email")
+  def find_user(subscription)
+    User.find_by(creem_customer_id: subscription.dig("customer", "id")) || User.find_by(id: subscription.dig("metadata", "user_id")) || User.find_by(email: subscription.dig("customer", "email"))
   end
 
-  def premium_expires_at
-    Time.zone.parse(payload.dig("object", "current_period_end_date"))
+  def status_for(user, status)
+    STATUSES.fetch(status) do
+      Appsignal.set_message("Unknown Creem subscription status #{status.inspect} for user #{user.id}")
+      user.subscription_status
+    end
   end
 
   def valid_signature?(payload, signature)

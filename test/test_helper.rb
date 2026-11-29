@@ -20,6 +20,24 @@ module ActiveSupport
 end
 
 class ActiveSupport::TestCase
+  def with_credentials(**entries)
+    credentials = Rails.application.credentials
+    entries.each { |name, value| credentials.define_singleton_method(name) { ActiveSupport::OrderedOptions.new.merge!(value) } }
+    yield
+  ensure
+    entries.each_key { |name| credentials.singleton_class.remove_method(name) }
+  end
+
+  def capture_appsignal_messages
+    messages = []
+    original = Appsignal.method(:set_message)
+    Appsignal.define_singleton_method(:set_message) { |message| messages << message }
+    yield
+    messages
+  ensure
+    Appsignal.define_singleton_method(:set_message, original)
+  end
+
   def assert_transition_graph(record, attribute, graph)
     assert_equal record.class.defined_enums.fetch(attribute.to_s).keys.sort, graph.keys.sort, "every #{attribute} needs a row in the graph"
     graph.keys.product(graph.keys).each do |from, to|

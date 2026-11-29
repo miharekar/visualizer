@@ -1,5 +1,14 @@
 class LemonSqueezyWebhookHandler
   EVENTS = %w[subscription_created subscription_updated].freeze
+  STATUSES = {
+    "on_trial" => "trialing",
+    "active" => "active",
+    "cancelled" => "canceling",
+    "past_due" => "past_due",
+    "unpaid" => "past_due",
+    "paused" => "paused",
+    "expired" => "ended"
+  }.freeze
 
   attr_reader :payload
 
@@ -32,9 +41,15 @@ class LemonSqueezyWebhookHandler
     return unless subscription_id && user
     return if user.creem_customer_id.present?
 
-    subscription = LemonSqueezy.new.get_subscription(subscription_id)
-    premium_expires_at = subscription.dig("data", "attributes", "ends_at").presence || subscription.dig("data", "attributes", "renews_at")
-    user.update(premium_expires_at:, lemon_squeezy_customer_id:)
+    attributes = LemonSqueezy.new.get_subscription(subscription_id).dig("data", "attributes")
+    user.subscription.sync(status: status_for(attributes["status"]), expires_at: attributes["ends_at"].presence || attributes["renews_at"], lemon_squeezy_customer_id:)
+  end
+
+  def status_for(status)
+    STATUSES.fetch(status) do
+      Appsignal.set_message("Unknown Lemon Squeezy subscription status #{status.inspect} for user #{user.id}")
+      user.subscription_status
+    end
   end
 
   def user
