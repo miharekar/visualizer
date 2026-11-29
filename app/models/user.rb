@@ -1,8 +1,6 @@
 require "resolv"
 
 class User < ApplicationRecord
-  self.ignored_columns += %w[disabled_at]
-
   include Sluggable
   include VariableImageAttachment
   slug_from :name
