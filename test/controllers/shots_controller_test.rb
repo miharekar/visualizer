@@ -21,6 +21,37 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     }, response.parsed_body)
   end
 
+  test "index shows the payment banner only when the payment is past due" do
+    get shots_url
+    assert_select "a[href=?]", manage_premium_index_path, text: /Manage Subscription/, count: 0
+
+    @user.update!(subscription_status: "past_due", premium_expires_at: 1.day.from_now)
+    get shots_url
+
+    assert_select "a[href=?]", manage_premium_index_path, text: /Manage Subscription/ do
+      assert_select "span", text: /Manage Subscription/
+    end
+    assert_includes response.body, "Your last Premium payment didn't go through."
+  end
+
+  test "a past due user whose grace period is over sees neither the banner nor the payment failed line" do
+    @user.update!(subscription_status: "past_due", premium_expires_at: 15.days.ago)
+
+    get shots_url
+
+    assert_not_includes response.body, "Your last Premium payment didn't go through."
+    assert_not_includes response.body, "Payment failed"
+    assert_match(/Premium ended /, response.body)
+  end
+
+  test "header shows the subscription status line" do
+    @user.update!(subscription_status: "active", premium_expires_at: Date.new(2027, 1, 15).in_time_zone.change(hour: 12))
+
+    get shots_url
+
+    assert_includes response.body, "Premium · renews January 15, 2027"
+  end
+
   test "index renders Turbo Stream pagination" do
     get shots_url(format: :turbo_stream, before: Paginatable.encrypt_time(1.day.from_now), before_id: SecureRandom.uuid)
 
@@ -267,7 +298,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "form coffee bags are scoped to owner and include selected archived bag" do
-    @user.update!(coffee_management_enabled: true)
+    @user.update!(coffee_management: "on")
     bag = create(:coffee_bag, roaster: create(:roaster, user: @user), archived_at: Time.current)
     @shot.update!(coffee_bag: bag)
     get edit_shot_url(@shot)

@@ -16,6 +16,32 @@ class PremiumControllerTest < ActionDispatch::IntegrationTest
     }, response.parsed_body)
   end
 
+  test "create redirects subscribers with a future expiry to manage" do
+    user = create(:user, premium_expires_at: 1.week.from_now)
+    sign_in(user)
+
+    post premium_index_url
+
+    assert_redirected_to manage_premium_index_url
+  end
+
+  test "create uses the trial product only when the user is trial eligible" do
+    with_credentials(creem: {api_key: "key", product_id: "paid", product_id_trial: "trial"}) do
+      checkouts = []
+      stub_request(:post, "https://test-api.creem.io/v1/checkouts").to_return do |request|
+        checkouts << JSON.parse(request.body)["product_id"]
+        {status: 200, body: {"checkout_url" => "https://checkout.example/x"}.to_json}
+      end
+
+      sign_in(create(:user))
+      post premium_index_url
+      sign_in(create(:user, premium_expires_at: 1.year.ago))
+      post premium_index_url
+
+      assert_equal %w[trial paid], checkouts
+    end
+  end
+
   test "index renders HTML with wildcard accept" do
     get premium_index_url, headers: {"Accept" => "*/*"}
 

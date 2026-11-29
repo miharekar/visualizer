@@ -38,6 +38,10 @@
                 <p class="truncate text-sm font-medium">
                   <%= Current.user.display_name %>
                 </p>
+                <% status_line = subscription_status_line(Current.user) %>
+                <% if status_line %>
+                  <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400"><%= status_line %></p>
+                <% end %>
               </div>
               <div class="py-1">
                 <%= link_to "Edit Profile", edit_profile_path, class: "block px-4 py-2 text-sm text-neutral-700 dark:text-neutral-200 bg-white dark:bg-neutral-950 hover:bg-neutral-100 dark:hover:bg-neutral-800" %>

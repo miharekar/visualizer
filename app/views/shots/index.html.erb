@@ -1,5 +1,6 @@
 <% content_for(:html_title) { "Visualizer | Your Shots" } %>
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<%= render "shared/payment_banner" %>
 <%= render "shared/premium_banner", count: @premium_count %>
 <%= render "shared/migration_banner" %>
 <%= render "shared/pull_refresh" %>
