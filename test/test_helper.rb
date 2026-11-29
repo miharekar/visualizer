@@ -19,6 +19,20 @@ module ActiveSupport
   end
 end
 
+class ActiveSupport::TestCase
+  def assert_transition_graph(record, attribute, graph)
+    assert_equal record.class.defined_enums.fetch(attribute.to_s).keys.sort, graph.keys.sort, "every #{attribute} needs a row in the graph"
+    graph.keys.product(graph.keys).each do |from, to|
+      next if from == to
+
+      record.update_column(attribute, from) # rubocop:disable Rails/SkipsModelValidations
+      record.public_send(:"#{attribute}=", to)
+      record.validate
+      assert_equal graph[from].include?(to), record.errors[attribute].none?, "#{attribute}: #{from} → #{to}"
+    end
+  end
+end
+
 class ActionDispatch::IntegrationTest
   setup { Rails.cache.clear }
 
