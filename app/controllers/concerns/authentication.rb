@@ -20,7 +20,7 @@ module Authentication
   end
 
   def reject_unconfirmed_user
-    render_unconfirmed_user if Current.user && !Current.user.confirmed?
+    render_unconfirmed_user if Current.user&.unconfirmed?
   end
 
   def render_unconfirmed_user

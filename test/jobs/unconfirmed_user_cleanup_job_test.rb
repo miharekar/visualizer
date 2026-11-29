@@ -15,14 +15,29 @@ class UnconfirmedUserCleanupJobTest < ActiveJob::TestCase
     assert User.exists?(disabled.id)
   end
 
-  test "disables instead of destroying stale unconfirmed users with shots" do
+  test "keeps stale unconfirmed users with shots unconfirmed" do
     user = create(:user, :unconfirmed, :public, created_at: 8.days.ago)
     shot = create(:shot, user:, public: true)
 
     UnconfirmedUserCleanupJob.perform_now
 
-    assert user.reload.disabled?
-    assert_not user.public?
-    assert_not shot.reload.public?
+    assert user.reload.unconfirmed?
+    assert shot.reload.public?
+  end
+
+  test "still destroys stale unconfirmed users when an orphan shot exists" do
+    former_owner = create(:user)
+    orphan = create(:shot, user: former_owner)
+    former_owner.destroy
+    assert_nil orphan.reload.user_id
+    stale = create(:user, :unconfirmed, created_at: 8.days.ago)
+    with_shot = create(:user, :unconfirmed, created_at: 8.days.ago)
+    create(:shot, user: with_shot)
+
+    UnconfirmedUserCleanupJob.perform_now
+
+    assert_not User.exists?(stale.id)
+    assert User.exists?(with_shot.id)
+    assert Shot.exists?(orphan.id)
   end
 end

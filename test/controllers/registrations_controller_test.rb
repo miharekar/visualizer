@@ -30,7 +30,7 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to root_url
     user = User.find_by!(email: "new-user@example.com")
-    assert_not user.confirmed?
+    assert user.unconfirmed?
     assert_enqueued_email_with ConfirmationsMailer, :confirm, args: [user]
   end
 end

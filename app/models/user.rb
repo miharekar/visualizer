@@ -1,6 +1,8 @@
 require "resolv"
 
 class User < ApplicationRecord
+  self.ignored_columns += %w[disabled_at]
+
   include Sluggable
   include VariableImageAttachment
   slug_from :name
@@ -33,6 +35,9 @@ class User < ApplicationRecord
     attachable.variant :thumb, resize_to_limit: [96, 96], format: :jpeg, saver: {strip: true}
   end
 
+  enum :account_status, %w[unconfirmed active disabled].index_with(&:itself), validate: true
+
+  validates :account_status, transition: {allowed: User::Account::TRANSITIONS}
   validates :email, presence: true, uniqueness: true, format: {with: /\A.*@.*\z/, message: "must be valid"}
   validate :email_domain_must_receive_mail, on: :create, if: -> { Rails.env.production? }
   validates :password, length: {minimum: 8}, if: :password_digest_changed?
@@ -49,7 +54,9 @@ class User < ApplicationRecord
   after_update_commit :update_date_format_on_shots, if: -> { coffee_management_enabled? && saved_change_to_date_format? }
 
   generates_token_for :unsubscribe
-  generates_token_for :email_confirmation, expires_in: 7.days
+  generates_token_for :email_confirmation, expires_in: User::Account::CONFIRMATION_WINDOW
+
+  delegate :confirm, :disable, :enable, to: :account
 
   scope :visible, -> { where(public: true) }
   scope :visible_or_id, ->(id) { id ? where(public: true).or(where(id:)) : where(public: true) }
@@ -101,16 +108,8 @@ class User < ApplicationRecord
     super if premium?
   end
 
-  def disabled?
-    disabled_at.present?
-  end
-
-  def confirmed?
-    confirmed_at.present?
-  end
-
-  def confirm
-    update!(confirmed_at: Time.current, disabled_at: nil) unless confirmed?
+  def account
+    User::Account.new(self)
   end
 
   def premium?
@@ -215,6 +214,7 @@ end
 # Database name: primary
 #
 #  id                         :uuid             not null, primary key
+#  account_status             :enum             default("unconfirmed"), not null
 #  admin                      :boolean          default(FALSE), not null
 #  beta                       :boolean          default(FALSE), not null
 #  chart_settings             :jsonb
@@ -224,7 +224,6 @@ end
 #  confirmed_at               :datetime
 #  date_format                :string
 #  developer                  :boolean          default(FALSE), not null
-#  disabled_at                :datetime
 #  email                      :string           default(""), not null
 #  github                     :string
 #  hide_shot_times            :boolean          default(FALSE), not null

@@ -28,7 +28,7 @@
                   </tr>
                 </table>
                 <p style="margin: 24px 0 0; font-size: 16px; color: #000">
-                  If you didn't sign up, please ignore this email. Accounts that aren't confirmed within 7 days are deleted.
+                  If you didn't sign up, please ignore this email. Accounts that aren't confirmed within <%= pluralize(User::Account::CONFIRMATION_WINDOW.in_days.to_i, "day") %> are deleted.
                 </p>
                 <p style="margin: 24px 0 0; font-size: 16px; color: #000">
                   Happy brewing!<br>

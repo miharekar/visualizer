@@ -4,7 +4,7 @@ class DisabledUserTest < ActionDispatch::IntegrationTest
   setup do
     @user = create(:user, :public)
     @shot = create(:shot, user: @user, public: true)
-    @user.update!(disabled_at: Time.current)
+    @user.disable
   end
 
   test "signed in disabled user only sees disabled page and can sign out" do
@@ -19,17 +19,20 @@ class DisabledUserTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_url
   end
 
-  test "confirmation link re-enables unconfirmed disabled user" do
+  test "confirmation link does not re-enable a disabled user who never confirmed" do
     @user.update!(confirmed_at: nil)
     sign_in(@user)
     get confirmation_url(@user.generate_token_for(:email_confirmation))
 
     assert_redirected_to shots_url
-    assert @user.reload.confirmed?
-    assert_not @user.disabled?
+    assert_nil flash[:notice]
+    assert_nil flash[:alert]
+    assert @user.reload.disabled?
+    assert_nil @user.confirmed_at
 
     get shots_url
-    assert_response :success
+    assert_response :forbidden
+    assert_includes response.body, "Your account has been disabled"
   end
 
   test "confirmation link does not re-enable confirmed disabled user" do
@@ -74,7 +77,7 @@ class DisabledUserTest < ActionDispatch::IntegrationTest
     @user.update!(public: true)
     assert_not @user.reload.public?
 
-    @user.update!(disabled_at: nil)
+    @user.enable
     assert_not @user.disabled?
     assert_not @user.reload.public?
     assert_not @shot.reload.public?

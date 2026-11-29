@@ -27,7 +27,8 @@ class UnconfirmedUserTest < ActionDispatch::IntegrationTest
     get confirmation_url(@user.generate_token_for(:email_confirmation))
 
     assert_redirected_to shots_url
-    assert @user.reload.confirmed?
+    assert @user.reload.active?
+    assert_not_nil @user.confirmed_at
 
     get shots_url
     assert_response :success
@@ -37,7 +38,7 @@ class UnconfirmedUserTest < ActionDispatch::IntegrationTest
     get confirmation_url("invalid")
 
     assert_redirected_to community_index_url
-    assert_not @user.reload.confirmed?
+    assert @user.reload.unconfirmed?
   end
 
   test "API rejects unconfirmed user" do
