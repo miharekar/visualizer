@@ -69,36 +69,59 @@ class CoffeeBagTest < ActiveSupport::TestCase
     assert_equal roaster.id, coffee_bag.roaster_id
   end
 
-  test "frozen? is true only when frozen date exists and defrosted date is blank" do
+  test "in_freezer? is true only when frozen date exists and defrosted date is blank" do
     coffee_bag = create(:coffee_bag, roaster:, frozen_date: Date.new(2025, 1, 10), defrosted_date: nil)
-    assert coffee_bag.frozen?
+    assert coffee_bag.in_freezer?
 
     coffee_bag.update!(defrosted_date: Date.new(2025, 1, 15))
-    assert_not coffee_bag.frozen?
+    assert_not coffee_bag.in_freezer?
   end
 
-  test "days_in_freezer returns nil when never frozen" do
-    coffee_bag = create(:coffee_bag, roaster:, frozen_date: nil, defrosted_date: nil)
+  test "a failed save of a bag in the freezer leaves it writable" do
+    coffee_bag = build(:coffee_bag, roaster:, name: "", frozen_date: Date.current)
 
-    assert_nil coffee_bag.days_in_freezer(up_to: Date.new(2025, 1, 9))
+    assert_not coffee_bag.save
+    assert_nothing_raised { coffee_bag.name = "Fixed" }
+    assert coffee_bag.save
   end
 
-  test "days_in_freezer returns nil when shot date is before frozen date" do
-    coffee_bag = create(:coffee_bag, roaster:, frozen_date: Date.new(2025, 1, 10), defrosted_date: nil)
+  test "a duplicate's freezer reflects the duplicate's dates" do
+    original = build(:coffee_bag, roaster:)
+    original.freezer
+    copy = original.duplicate(Date.current)
+    copy.frozen_date = Date.current
 
-    assert_nil coffee_bag.days_in_freezer(up_to: Date.new(2025, 1, 9))
+    assert_not_same original.freezer, copy.freezer
+    assert copy.in_freezer?
+    assert_not original.in_freezer?
   end
 
-  test "days_in_freezer uses shot date when bag is still frozen" do
-    coffee_bag = create(:coffee_bag, roaster:, frozen_date: Date.new(2025, 1, 10), defrosted_date: nil)
+  test "archive sets archived_at" do
+    coffee_bag = create(:coffee_bag, roaster:)
 
-    assert_equal 5, coffee_bag.days_in_freezer(up_to: Date.new(2025, 1, 15))
+    assert coffee_bag.archive
+    assert coffee_bag.reload.archived?
   end
 
-  test "days_in_freezer uses defrosted date when it is before shot date" do
-    coffee_bag = create(:coffee_bag, roaster:, frozen_date: Date.new(2025, 1, 10), defrosted_date: Date.new(2025, 1, 12))
+  test "archive refuses an archived bag" do
+    coffee_bag = create(:coffee_bag, roaster:, name: "Bourbon", roast_date: nil, archived_at: 1.day.ago)
 
-    assert_equal 2, coffee_bag.days_in_freezer(up_to: Date.new(2025, 1, 15))
+    assert_not coffee_bag.archive
+    assert_equal ["Bourbon is already archived."], coffee_bag.errors[:base]
+  end
+
+  test "restore clears archived_at" do
+    coffee_bag = create(:coffee_bag, roaster:, archived_at: 1.day.ago)
+
+    assert coffee_bag.restore
+    assert_not coffee_bag.reload.archived?
+  end
+
+  test "restore refuses a bag that isn't archived" do
+    coffee_bag = create(:coffee_bag, roaster:, name: "Bourbon", roast_date: nil)
+
+    assert_not coffee_bag.restore
+    assert_equal ["Bourbon isn't archived."], coffee_bag.errors[:base]
   end
 
   test "defrosted date must be after frozen date" do

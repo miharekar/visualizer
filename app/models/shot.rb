@@ -123,7 +123,7 @@ class Shot < ApplicationRecord
   end
 
   memo_wise def days_frozen
-    coffee_bag.days_in_freezer(up_to: start_time.to_date) if coffee_bag
+    coffee_bag.freezer.days(up_to: start_time.to_date) if coffee_bag
   end
 
   def tag_list=(value)

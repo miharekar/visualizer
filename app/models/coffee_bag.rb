@@ -89,17 +89,30 @@ class CoffeeBag < ApplicationRecord
     archived_at.present?
   end
 
-  def frozen?
-    frozen_date.present? && defrosted_date.blank?
+  def freezer
+    CoffeeBag::Freezer.new(self)
   end
 
-  def days_in_freezer(up_to:)
-    return if frozen_date.blank? || up_to.blank?
+  def in_freezer?
+    freezer.state == :frozen
+  end
 
-    end_date = [defrosted_date || up_to.to_date, up_to.to_date].min
-    return if frozen_date > end_date
+  def archive
+    if archived?
+      errors.add(:base, "#{display_name} is already archived.")
+      false
+    else
+      update(archived_at: Time.current)
+    end
+  end
 
-    (end_date - frozen_date).to_i
+  def restore
+    if archived?
+      update(archived_at: nil)
+    else
+      errors.add(:base, "#{display_name} isn't archived.")
+      false
+    end
   end
 
   def refresh_shot_values
