@@ -1,8 +1,6 @@
 require "resolv"
 
 class User < ApplicationRecord
-  self.ignored_columns += %w[coffee_management_enabled]
-
   include Sluggable
   include VariableImageAttachment
   slug_from :name

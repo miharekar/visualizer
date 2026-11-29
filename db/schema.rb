@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_100002) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_100003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "dblink"
   enable_extension "pg_catalog.plpgsql"
@@ -362,7 +362,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_100002) do
     t.string "temperature_unit"
     t.jsonb "shot_metadata_fields"
     t.jsonb "unsubscribed_from"
-    t.boolean "coffee_management_enabled", default: false, null: false
     t.string "date_format"
     t.string "lemon_squeezy_customer_id"
     t.jsonb "communication"
