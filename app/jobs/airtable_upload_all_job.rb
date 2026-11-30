@@ -14,7 +14,7 @@ class AirtableUploadAllJob < AirtableJob
       shots = shot_ids ? user.shots.where(id: shot_ids) : user.shots.where(airtable_id: nil)
       Airtable::Shots.new(user).upload_multiple(shots.with_notes.includes(:coffee_bag))
     else
-      identity.refresh_token!
+      identity.refresh_token_later!
     end
   end
 end
