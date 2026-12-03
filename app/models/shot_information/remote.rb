@@ -18,13 +18,31 @@ class ShotInformation
         "shots/#{shot_id}"
       end
 
+      def upload_remote_body(shot_id, body)
+        remote_service.upload(remote_key(shot_id), StringIO.new(body), content_type: "application/gzip")
+      end
+
+      def download_remote_payload(shot_id)
+        JSON.parse(Zlib.gunzip(remote_service.download(remote_key(shot_id))))
+      rescue ActiveStorage::FileNotFoundError
+        nil
+      end
+
       def delete_remote_now(shot_id)
         remote_service.delete(remote_key(shot_id))
       end
     end
 
     def upload_remote
-      remote_service.upload(remote_key, StringIO.new(Zlib.gzip(JSON.generate(remote_payload))), content_type: "application/gzip")
+      self.class.upload_remote_body(shot_id, remote_body)
+    end
+
+    def remote_body
+      Zlib.gzip(JSON.generate(remote_payload))
+    end
+
+    def remote_payload_json
+      JSON.parse(JSON.generate(remote_payload))
     end
 
     def remote_status
@@ -45,6 +63,10 @@ class ShotInformation
 
     def sync_remote
       upload_remote
+      update_shot_columns
+    end
+
+    def update_shot_columns
       Shot.where(id: shot_id).update_all(parser:, has_profile: has_profile?) # rubocop:disable Rails/SkipsModelValidations
     end
 
@@ -62,10 +84,6 @@ class ShotInformation
 
     def remote_payload
       COLUMNS.index_with { self[it] }
-    end
-
-    def remote_payload_json
-      JSON.parse(JSON.generate(remote_payload))
     end
   end
 end
