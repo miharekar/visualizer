@@ -1,11 +1,31 @@
 class YearlyBrew
   prepend MemoWise
+  include Dataset
+  include Recap
+  include Brewing
+  include Taste
+  include Rhythm
+  include Persona
+
+  CLEANING_PATTERN = "clean|flush|descal|rinse|warm.?up|preheat".freeze
 
   attr_reader :user, :year
+
+  def self.without_cleaning(shots)
+    shots.where("shots.profile_title IS NULL OR shots.profile_title !~* ?", CLEANING_PATTERN)
+  end
 
   def initialize(user, year)
     @user = user
     @year = year
+  end
+
+  memo_wise def community
+    YearlyBrew::Community.new(year)
+  end
+
+  memo_wise def previous_community
+    YearlyBrew::Community.new(year - 1)
   end
 
   memo_wise def shots_this_year
