@@ -1,0 +1,76 @@
+<% content_for(:html_title) { "Visualizer | Extracted 2026" } %>
+<% cards = cards_2026(@yearly_brew) %>
+<div class="mx-auto flex max-w-6xl flex-col items-center sm:mt-6 sm:px-6 lg:mt-8 lg:px-8 dark:text-neutral-200">
+  <div class="w-full space-y-10 sm:space-y-12">
+    <% if cards.any? %>
+      <%= render "yearly_brew/cards_2026", cards:, intro: "Your year at the bar, one card at a time." %>
+      <% if !Current.user.premium? %>
+        <div class="mx-4 flex flex-col gap-3 rounded-3xl border border-neutral-900/10 bg-[#F2EBDF] p-6 text-neutral-900 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:p-8 dark:border-white/10 dark:bg-[#16100C] dark:text-[#F2EBDF]">
+          <div class="space-y-1">
+            <p class="text-terracotta-700 dark:text-terracotta-300 text-xs font-semibold tracking-[0.2em] uppercase">Premium</p>
+            <p class="text-lg font-semibold text-neutral-900 dark:text-neutral-50">Count every shot, track every bag</p>
+            <p class="text-sm leading-6 text-neutral-600 dark:text-neutral-300">
+              These cards count all <%= number_with_delimiter(@yearly_brew.year_summary.shots) %> of your 2026 coffee shots, but free accounts can only browse the last month of shots on the site. Premium unlocks your full shot history and adds coffee management, so origins and bag counts can join your 2027 cards.
+            </p>
+          </div>
+          <%= link_to "See Premium", premium_index_path, class: "inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-terracotta-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-terracotta-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta-600" %>
+        </div>
+      <% elsif !Current.user.coffee_management_enabled? %>
+        <div class="mx-4 flex flex-col gap-3 rounded-3xl border border-neutral-900/10 bg-[#F2EBDF] p-6 text-neutral-900 sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:p-8 dark:border-white/10 dark:bg-[#16100C] dark:text-[#F2EBDF]">
+          <div class="space-y-1">
+            <p class="text-terracotta-700 dark:text-terracotta-300 text-xs font-semibold tracking-[0.2em] uppercase">Unlock coffee management</p>
+            <p class="text-lg font-semibold text-neutral-900 dark:text-neutral-50">Track your beans, unlock richer cards</p>
+            <p class="text-sm leading-6 text-neutral-600 dark:text-neutral-300">
+              Attach shots to coffee bags and your 2027 Coffee shelf card can show your origins and how many bags you brewed, finished and froze.
+            </p>
+          </div>
+          <%= link_to "Enable coffee management", edit_profile_path, class: "inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-terracotta-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-terracotta-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta-600" %>
+        </div>
+      <% end %>
+    <% else %>
+      <div class="mx-4 rounded-3xl bg-[#DB3E27] px-6 py-10 text-[#F2EBDF] sm:mx-0 sm:px-12 sm:py-14 lg:px-16">
+        <div class="max-w-2xl space-y-4">
+          <h2 class="text-4xl font-black tracking-tight sm:text-5xl">
+            Extracted
+            <span class="font-serif font-semibold italic">2026</span>
+          </h2>
+          <p class="text-base leading-7 sm:text-lg">
+            You didn't upload any shots in 2026, but 2027 is a fresh start. Log some and you'll be ready for the next Year in Review.
+          </p>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>
+<div class="mx-auto mt-16 mb-6 flex max-w-6xl flex-col items-center px-4 sm:px-6 lg:px-8 dark:text-neutral-200">
+  <h2 class="pb-6 font-serif text-3xl font-bold text-neutral-900 dark:text-neutral-100">Thank you for another year! 🙏</h2>
+  <% link_classes = "standard-link text-terracotta-600 dark:text-terracotta-400" %>
+  <div class="prose-neutral gap-y-3 prose text-neutral-700 dark:prose-invert dark:text-neutral-300">
+    <% letter = letter_2026(@yearly_brew) %>
+    <p>
+      <% if letter[:final] %>
+        2026 was a big one: <strong><%= letter[:shots] %> coffee shots</strong>, more than all of 2025 (1 million). 🚀
+        <strong><%= letter[:brewers] %> people</strong> brewed<% if letter[:growth] %>, <%= letter[:growth] %>% more than in 2025<% end %>, and plenty of you were new - welcome! 👋
+      <% else %>
+        2026 isn't over yet, so these numbers keep updating until the end of the year. So far: <strong><%= letter[:shots] %> coffee shots</strong>, more than all of 2025 (1 million). 🚀
+        <strong><%= letter[:brewers] %> people</strong> have brewed<% if letter[:growth] %>, <%= letter[:growth] %>% more than in 2025<% end %>, and plenty of you were new - welcome! 👋
+      <% end %>
+      All time, that makes <strong><%= letter[:users] %> users</strong> and <strong><%= letter[:all_time_shots] %> shots</strong>. I still can't quite believe it. 🤯
+    </p>
+    <p>
+      Feature-wise, the year started with a <%= link_to "new payment processor and Meticulous support", "/updates/new-year-new-payment-processor-meticulous-support-and-much-more", target: "_blank", class: link_classes %>.
+      Then came <%= link_to "tasting assessments", "/updates/tasting-assessments", target: "_blank", class: link_classes %> for Premium users, a <%= link_to "proper rich text editor for notes", "/updates/a-richer-note-taking-experience", target: "_blank", class: link_classes %> and, in October, <%= link_to "Journal", "/updates/bending-the-tables", target: "_blank", class: link_classes %>, the biggest addition in years, which got a lot faster a few weeks later.
+      And somehow I kept it all running through three weeks in Japan and two in Thailand. 😅
+    </p>
+    <p>
+      None of this would be possible without you, and especially without the Premium users who keep this project alive. Thank you, really. 🙏
+    </p>
+    <p>
+      My friend <a href="https://banibeans.si/" class="<%= link_classes %>" target="_blank">Luka (Banibeans)</a> is still offering Visualizer users 10% off with <code class="rounded bg-neutral-200 px-1 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">VISUALIZER10</code>. Perfect for starting 2027 with some tasty beans. ✨
+    </p>
+    <p>
+      And whatever you're celebrating, I wish you wonderful holidays filled with great coffee and even better company. 🥂
+    </p>
+    <p>Miha</p>
+  </div>
+</div>
