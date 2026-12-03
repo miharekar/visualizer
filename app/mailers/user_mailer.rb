@@ -1,9 +1,10 @@
 class UserMailer < ApplicationMailer
   def yearly_brew
     @user = params[:user]
-    @yearly_brew = YearlyBrew.new(@user, 2024)
+    @yearly_brew = YearlyBrew.new(@user, 2026)
+    @summary = @yearly_brew.year_summary
 
-    mail to: @user.email, subject: "Bean Counting 2024: Your Year on Visualizer"
+    mail to: @user.email, subject: "Extracted 2026: Your Year on Visualizer"
   end
 
   def shot_uploaded
