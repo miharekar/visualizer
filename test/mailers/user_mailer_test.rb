@@ -56,6 +56,52 @@ class UserMailerTest < ActionMailer::TestCase
     assert_includes email.body.to_s, "https://doorkeeper.gitbook.io/guides/ruby-on-rails/pkce-flow"
   end
 
+  test "yearly brew email shows stats and links to the cards" do
+    user = create(:user, :premium)
+    create(:shot, user:, start_time: Time.utc(2026, 3, 1), profile_title: "Adaptive", bean_brand: "Banibeans", bean_type: "Kenya", bean_weight: "18")
+    create(:shot, user:, start_time: Time.utc(2026, 3, 2), profile_title: "Adaptive", bean_brand: "Banibeans", bean_type: "Kenya", bean_weight: "18")
+    create(:shot, user:, start_time: Time.utc(2025, 3, 2))
+    email = UserMailer.with(user:).yearly_brew
+    document = Nokogiri::HTML5(email.body.decoded)
+    text = document.text.squish
+
+    assert_equal [user.email], email.to
+    assert_equal "Extracted 2026: Your Year on Visualizer", email.subject
+    assert_includes email["List-Unsubscribe"].to_s, "/emails/unsubscribe?token="
+    assert_includes text, "Total shots this year: 2."
+    assert_includes text, "1 more than last year."
+    assert_includes text, "Top coffee: Banibeans Kenya."
+    assert_includes text, "Kg of coffee ground: 0.04."
+    assert document.at_css("a[href='https://visualizer.test/yearly_brew/2026']")
+    assert document.at_css("a[href='https://banibeans.si/']")
+    assert_includes text, "VISUALIZER10"
+    assert_includes text, "Miha"
+    assert_not_includes text, "Black Friday"
+    assert_not_includes text, "2024"
+  end
+
+  test "yearly brew email without shots is friendly and still links to the cards" do
+    user = create(:user)
+    email = UserMailer.with(user:).yearly_brew
+    document = Nokogiri::HTML5(email.body.decoded)
+    text = document.text.squish
+
+    assert_includes text, "You haven't uploaded any shots this year."
+    assert_not_includes text, "Total shots this year"
+    assert document.at_css("a[href='https://visualizer.test/yearly_brew/2026']")
+    assert_includes text, "VISUALIZER10"
+  end
+
+  test "yearly brew email is not delivered to opted out users" do
+    user = create(:user, unsubscribed_from: ["yearly_brew"])
+
+    assert_no_emails do
+      perform_enqueued_jobs do
+        UserMailer.with(user:).yearly_brew.deliver_later
+      end
+    end
+  end
+
   test "newsletter is not delivered to opted out users" do
     user = create(:user, unsubscribed_from: ["newsletter"])
 
