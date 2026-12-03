@@ -30,6 +30,7 @@ Rails.application.configure do
 
   # Store uploaded files in Cloudflare R2 in development.
   config.active_storage.service = :local_r2
+  config.x.shot_data_service = :shot_data_development
 
   config.action_mailer.raise_delivery_errors = true
   config.action_mailer.perform_caching = false
