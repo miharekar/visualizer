@@ -24,7 +24,8 @@
           </div>
           <div class="col-span-3 sm:col-span-2">
             <%= f.label :timezone, class: "standard-label" %>
-            <%= f.time_zone_select :timezone, nil, {default: "#{Current.timezone.name.split("/").last}"}, {class: "mt-1 standard-input"} %>
+            <% browser_zone = ActiveSupport::TimeZone.all.find { it.tzinfo.identifier == Current.timezone.tzinfo.identifier } %>
+            <%= f.time_zone_select :timezone, nil, {default: browser_zone&.name, include_blank: browser_zone.nil?}, {class: "mt-1 standard-input"} %>
           </div>
           <div class="col-span-3 sm:col-span-2">
             <%= f.label :temperature_unit, class: "standard-label" %>

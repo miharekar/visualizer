@@ -59,6 +59,33 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=checkbox][name='user[coffee_management]'][value=on][checked]"
   end
 
+  test "edit preselects the Rails zone matching the browser time zone" do
+    cookies["browser.timezone"] = "America/New_York"
+
+    get edit_profile_url
+
+    assert_select "select#user_timezone option[selected]", text: "(GMT-05:00) Eastern Time (US & Canada)"
+  end
+
+  test "edit leaves the time zone unset when no Rails zone matches the browser" do
+    cookies["browser.timezone"] = "Antarctica/Troll"
+
+    get edit_profile_url
+
+    assert_select "select#user_timezone option[selected]", count: 0
+    assert_select "select#user_timezone option[value='']", count: 1
+  end
+
+  test "saving the profile as rendered does not store the first time zone" do
+    cookies["browser.timezone"] = "America/Chicago"
+    get edit_profile_url
+    value = css_select("select#user_timezone option[selected]").first&.[]("value") || css_select("select#user_timezone option").first["value"]
+
+    patch profile_url, params: {user: {timezone: value}}
+
+    assert_equal "Central Time (US & Canada)", @user.reload.timezone
+  end
+
   private
 
   def invalid_params
