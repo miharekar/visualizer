@@ -1,0 +1,65 @@
+<div class="space-y-3 px-6 pt-8 text-center sm:px-0 sm:pt-0">
+  <h1 class="text-4xl font-black tracking-tight text-neutral-900 sm:text-6xl dark:text-neutral-50">
+    Extracted
+    <span class="text-terracotta-600 dark:text-terracotta-400 font-serif font-semibold italic">2026</span>
+  </h1>
+  <p class="text-lg text-neutral-600 dark:text-neutral-400"><%= intro %></p>
+</div>
+<div data-controller="yearly-brew-cards" data-yearly-brew-cards-cards-value="<%= cards.to_json %>" class="relative">
+  <div class="sm:mx-16">
+    <div data-yearly-brew-cards-target="deck" data-action="scroll->yearly-brew-cards#scrolled" class="flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth px-6 pb-4 [scrollbar-width:none] sm:px-1 [&::-webkit-scrollbar]:hidden">
+      <% position = 0 %>
+      <% cards.each_with_index do |card, index| %>
+        <% framed = %w[cover summary].include?(card[:id]) %>
+        <% flat = framed ? "bg-terracotta-600" : (position.even? ? "bg-[#F2EBDF]" : "bg-[#16100C]") %>
+        <% position += 1 unless framed %>
+        <div class="flex w-[360px] max-w-[calc(100vw-3rem)] shrink-0 snap-center flex-col items-center gap-4">
+          <div class="relative aspect-9/16 w-full overflow-hidden rounded-xl shadow-xl ring-1 shadow-neutral-900/15 ring-neutral-900/10 <%= flat %> dark:shadow-black/50 dark:ring-white/10">
+            <div data-yearly-brew-cards-target="placeholder" class="absolute inset-0 animate-pulse <%= flat %>"></div>
+            <img data-yearly-brew-cards-target="image" alt="<%= card[:title] || card[:id].humanize %>" class="absolute inset-0 hidden size-full">
+          </div>
+          <button type="button" disabled data-yearly-brew-cards-target="share" data-action="yearly-brew-cards#share" data-yearly-brew-cards-index-param="<%= index %>" class="bg-terracotta-600 hover:bg-terracotta-500 focus-visible:outline-terracotta-600 inline-flex items-center gap-x-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40">
+            <svg class="-ml-0.5 size-5" viewBox="0 0 20 20" fill="currentColor">
+              <path d="M13 4.5a2.5 2.5 0 11.702 1.737L6.97 9.604a2.518 2.518 0 010 .792l6.733 3.367a2.5 2.5 0 11-.671 1.341l-6.733-3.367a2.5 2.5 0 110-3.475l6.733-3.366A2.52 2.52 0 0113 4.5z" />
+            </svg>
+            Share
+          </button>
+        </div>
+      <% end %>
+    </div>
+  </div>
+  <% if cards.size > 1 %>
+    <% arrow = "flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-neutral-900 shadow-md ring-1 ring-neutral-900/10 hover:bg-neutral-50 disabled:pointer-events-none disabled:opacity-30 dark:bg-neutral-800 dark:text-neutral-100 dark:ring-white/15 dark:hover:bg-neutral-700" %>
+    <% chevron = "size-5" %>
+    <button type="button" data-yearly-brew-cards-target="previous" data-action="yearly-brew-cards#previous" class="<%= arrow %> absolute left-0 hidden sm:top-[320px] sm:flex sm:-translate-y-1/2">
+      <svg class="<%= chevron %>" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12.5 4.5 7 10l5.5 5.5" />
+      </svg>
+    </button>
+    <button type="button" data-yearly-brew-cards-target="next" data-action="yearly-brew-cards#next" class="<%= arrow %> absolute right-0 hidden sm:top-[320px] sm:flex sm:-translate-y-1/2">
+      <svg class="<%= chevron %>" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7.5 4.5 13 10l-5.5 5.5" />
+      </svg>
+    </button>
+    <div class="mx-auto mt-2 flex max-w-sm items-center gap-4 px-6 sm:max-w-xs sm:px-0">
+      <button type="button" data-yearly-brew-cards-target="previous" data-action="yearly-brew-cards#previous" class="<%= arrow %> sm:hidden">
+        <svg class="<%= chevron %>" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12.5 4.5 7 10l5.5 5.5" />
+        </svg>
+      </button>
+      <div class="flex flex-1 gap-1.5">
+        <% cards.each do %>
+          <span data-yearly-brew-cards-target="segment" class="data-active:bg-terracotta-600 dark:data-active:bg-terracotta-500 h-1 flex-1 rounded-full bg-neutral-300 transition-colors dark:bg-neutral-700"></span>
+        <% end %>
+      </div>
+      <button type="button" data-yearly-brew-cards-target="next" data-action="yearly-brew-cards#next" class="<%= arrow %> sm:hidden">
+        <svg class="<%= chevron %>" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7.5 4.5 13 10l-5.5 5.5" />
+        </svg>
+      </button>
+    </div>
+  <% end %>
+</div>
+<p class="px-6 text-center text-sm text-neutral-600 sm:px-0 dark:text-neutral-400">
+  Swipe or use the arrows. Tap Share to post a card to your story, or long-press a card to save it.
+</p>
