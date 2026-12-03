@@ -25,3 +25,27 @@ r2:
   region: auto
   request_checksum_calculation: when_required
   response_checksum_validation: when_required
+
+shot_data_test:
+  service: Disk
+  root: <%= Rails.root.join("tmp/shot_data") %>
+
+shot_data_development:
+  service: S3
+  endpoint: <%= Rails.application.credentials.dig(:r2, :endpoint) %>
+  access_key_id: <%= Rails.application.credentials.dig(:r2, :access_key_id) %>
+  secret_access_key: <%= Rails.application.credentials.dig(:r2, :secret_access_key) %>
+  bucket: visualizer-shot-data-development
+  region: auto
+  request_checksum_calculation: when_required
+  response_checksum_validation: when_required
+
+shot_data_production:
+  service: S3
+  endpoint: <%= Rails.application.credentials.dig(:r2, :endpoint) %>
+  access_key_id: <%= Rails.application.credentials.dig(:r2, :access_key_id) %>
+  secret_access_key: <%= Rails.application.credentials.dig(:r2, :secret_access_key) %>
+  bucket: visualizer-shot-data
+  region: auto
+  request_checksum_calculation: when_required
+  response_checksum_validation: when_required

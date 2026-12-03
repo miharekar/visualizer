@@ -195,8 +195,10 @@ end
 #  fragrance               :integer
 #  grinder_model           :string
 #  grinder_setting         :string
+#  has_profile             :boolean          default(FALSE), not null
 #  metadata                :jsonb
 #  mouthfeel               :integer
+#  parser                  :string
 #  private_notes           :text
 #  profile_title           :string
 #  public                  :boolean          default(FALSE), not null

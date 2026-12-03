@@ -1,0 +1,71 @@
+class ShotInformation
+  module Remote
+    extend ActiveSupport::Concern
+
+    COLUMNS = %w[data timeframe brewdata profile_fields extra].freeze
+
+    included do
+      after_save :sync_remote, if: :remote_changed?
+      after_destroy_commit :delete_remote_later
+    end
+
+    class_methods do
+      def remote_service
+        ActiveStorage::Blob.services.fetch(Rails.configuration.x.shot_data_service)
+      end
+
+      def remote_key(shot_id)
+        "shots/#{shot_id}"
+      end
+
+      def delete_remote_now(shot_id)
+        remote_service.delete(remote_key(shot_id))
+      end
+    end
+
+    def upload_remote
+      remote_service.upload(remote_key, StringIO.new(Zlib.gzip(JSON.generate(remote_payload))), content_type: "application/gzip")
+    end
+
+    def remote_status
+      if remote_payload_json == JSON.parse(Zlib.gunzip(remote_service.download(remote_key)))
+        :ok
+      else
+        :mismatched
+      end
+    rescue ActiveStorage::FileNotFoundError
+      :missing
+    end
+
+    private
+
+    def remote_changed?
+      previously_new_record? || COLUMNS.any? { saved_change_to_attribute?(it) }
+    end
+
+    def sync_remote
+      upload_remote
+      Shot.where(id: shot_id).update_all(parser:, has_profile: has_profile?) # rubocop:disable Rails/SkipsModelValidations
+    end
+
+    def delete_remote_later
+      ShotDataDeleteJob.perform_later(shot_id)
+    end
+
+    def remote_service
+      self.class.remote_service
+    end
+
+    def remote_key
+      self.class.remote_key(shot_id)
+    end
+
+    def remote_payload
+      COLUMNS.index_with { self[it] }
+    end
+
+    def remote_payload_json
+      JSON.parse(JSON.generate(remote_payload))
+    end
+  end
+end
