@@ -54,7 +54,7 @@ Rails.application.routes.draw do
 
   get :heartbeat, to: "heartbeat#show"
   get :privacy, to: "home#privacy"
-  get "sitemap.xml", to: "sitemaps#show", defaults: {format: :xml}, as: :sitemap
+  get "sitemap.xml", to: "sitemaps#show", format: false, defaults: {format: :xml}, as: :sitemap
   post :lemon_squeezy, to: "webhook#lemon_squeezy"
   post :creem, to: "webhook#creem"
   post "emails/unsubscribe"
