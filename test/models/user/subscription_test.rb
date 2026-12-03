@@ -160,6 +160,16 @@ class User::SubscriptionTest < ActiveSupport::TestCase
     end
   end
 
+  test "saving a paying user's shot enqueues nothing" do
+    user = create(:user, coffee_management: "on", premium_expires_at: 1.month.from_now, supporter: false)
+    shot = create(:shot, user:)
+    clear_enqueued_jobs
+
+    assert_no_enqueued_jobs only: CoffeeManagementUpdateJob do
+      Shot.find(shot.id).update!(bean_weight: "18")
+    end
+  end
+
   test "turning coffee management on at the moment premium returns enqueues once" do
     user = create(:user, premium_expires_at: 5.days.ago)
     clear_enqueued_jobs

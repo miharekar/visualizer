@@ -204,7 +204,7 @@ class User < ApplicationRecord
   end
 
   def premium_regained?
-    premium? && !(premium_expires_at_before_last_save&.future? || supporter_before_last_save)
+    (saved_change_to_premium_expires_at? || saved_change_to_supporter?) && premium? && !(premium_expires_at_before_last_save&.future? || supporter_before_last_save)
   end
 
   def resume_premium_features
