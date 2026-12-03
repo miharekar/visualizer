@@ -12,6 +12,27 @@ class JournalsControllerTest < ActionDispatch::IntegrationTest
     sign_in(@user)
   end
 
+  test "index shows the Extracted 2026 banner to a user with a 2026 shot" do
+    create(:shot, user: @user, start_time: Time.utc(2026, 3, 1))
+
+    get shots_url
+
+    assert_select "#journal-results"
+    assert_select "[data-controller~='journal-columns'] a[href='/yearly_brew/2026']", text: /Get your cards/
+    assert_select "[data-controller~='journal-columns'] a[href='/yearly_brew/2026']", text: /Extracted\s+2026/
+  end
+
+  test "index has no Extracted banner without 2026 shots" do
+    user = create(:user, :premium, journal_enabled: true)
+    create(:shot, user:, start_time: Time.utc(2025, 12, 31, 23, 59))
+    sign_in(user)
+
+    get shots_url
+
+    assert_select "#journal-results"
+    assert_select "a[href='/yearly_brew/2026']", count: 0
+  end
+
   test "initial index renders framed results and only visible cells without morphing" do
     get shots_url
     assert_response :success

@@ -10,6 +10,39 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     sign_in(@user)
   end
 
+  test "index shows the Extracted 2026 banner to a user with a 2026 shot" do
+    user = create(:user)
+    create(:shot, user:, start_time: Time.utc(2026, 3, 1))
+    sign_in(user)
+
+    get shots_url
+
+    assert_response :success
+    assert_select "a[href='/yearly_brew/2026']", text: /Get your cards/
+    assert_select "a[href='/yearly_brew/2026']", text: /Extracted/
+  end
+
+  test "index has no Extracted banner when all shots are from 2025" do
+    user = create(:user)
+    create(:shot, user:, start_time: Time.utc(2025, 12, 31, 23, 59))
+    sign_in(user)
+
+    get shots_url
+
+    assert_response :success
+    assert_select "a[href='/yearly_brew/2026']", count: 0
+  end
+
+  test "index banner follows the UTC year boundaries" do
+    user = create(:user)
+    create(:shot, user:, start_time: Time.utc(2027, 1, 1))
+    sign_in(user)
+
+    get shots_url
+
+    assert_select "a[href='/yearly_brew/2026']", count: 0
+  end
+
   test "index directs JSON requests to the API documentation" do
     get shots_url(format: :json)
 

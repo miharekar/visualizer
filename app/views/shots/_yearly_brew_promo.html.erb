@@ -1,19 +1,21 @@
-<div class="relative isolate overflow-hidden bg-linear-to-r from-indigo-950 via-rose-700 to-amber-300 py-3 text-white shadow-2xl">
-  <div class="absolute top-1/2 -left-16 h-48 w-48 -translate-y-1/2 rounded-full bg-amber-200/30 blur-3xl dark:bg-amber-800/30"></div>
-  <div class="absolute top-1/2 -right-10 h-48 w-48 -translate-y-1/2 rounded-full bg-sky-200/30 blur-3xl"></div>
-  <div class="mx-auto max-w-7xl px-6 lg:px-8">
-    <div class="relative flex flex-col gap-3 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
-      <p class="text-sm leading-6">
-        <%= link_to personal_yearly_brew_path(year: 2025), class: "inline-flex items-center gap-2" do %>
-          <span class="font-semibold">Daily Grind 2025</span>
-          <span class="text-white/80">·</span>
-          <span class="text-white/90">Your Year in Coffee is here!</span>
+<% if Current.user&.shots&.exists?(start_time: Time.utc(2026)...Time.utc(2027)) %>
+  <div class="bg-terracotta-600 shrink-0 py-3 text-[#F2EBDF]">
+    <div class="mx-auto max-w-7xl px-6 lg:px-8">
+      <div class="flex flex-col gap-3 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
+        <p class="leading-6">
+          <%= link_to personal_yearly_brew_path(year: 2026), class: "inline-flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 sm:justify-start" do %>
+            <span class="inline-flex items-baseline gap-1.5 tracking-tight">
+              <span class="text-lg font-black">Extracted</span>
+              <span class="font-serif text-3xl leading-none font-bold text-white italic">2026</span>
+            </span>
+            <span class="text-sm">Your year in coffee, ready to share!</span>
+          <% end %>
+        </p>
+        <%= link_to personal_yearly_brew_path(year: 2026), class: "inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#16100C] px-4 py-2 text-sm font-semibold text-[#F2EBDF] hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2EBDF] sm:w-auto" do %>
+          Get your cards
+          <span>→</span>
         <% end %>
-      </p>
-      <%= link_to personal_yearly_brew_path(year: 2025), class: "inline-flex w-full items-center justify-center gap-2 rounded-full bg-white/10 px-3 py-2 text-sm font-semibold text-white backdrop-blur border border-white/30 hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto" do %>
-        View stats
-        <span>→</span>
-      <% end %>
+      </div>
     </div>
   </div>
-</div>
+<% end %>
