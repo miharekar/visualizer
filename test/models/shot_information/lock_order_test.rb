@@ -34,7 +34,7 @@ class ShotInformation::LockOrderTest < ActiveSupport::TestCase
     subscribers = []
     backfill = Thread.new do
       subscribers << gate(backfill_pattern, :a, :b)
-      ShotInformation.find_by!(shot_id: @shot.id).backfill_remote
+      ShotInformation.backfill_now(from: @shot.id, to: nil, limit: 1)
       nil
     rescue => e
       e
