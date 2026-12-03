@@ -2,6 +2,7 @@ class ShotInformation < ApplicationRecord
   prepend MemoWise
   include Profile
   include Remote
+  include Backfill
 
   belongs_to :shot, inverse_of: :information
 
