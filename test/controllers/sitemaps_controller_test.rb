@@ -32,4 +32,10 @@ class SitemapsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes locs, person_url(hidden.slug || hidden.id)
     assert_not_includes locs, person_url(disabled_slug)
   end
+
+  test "only the plain sitemap.xml path matches" do
+    get "/sitemap.xml.gz"
+
+    assert_response :not_found
+  end
 end
