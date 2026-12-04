@@ -331,6 +331,13 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Allowed", imported.profile_title
   end
 
+  def shot_updates
+    updates = []
+    callback = ->(*, payload) { updates << payload[:sql] if payload[:sql].start_with?('UPDATE "shots"') }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+    updates
+  end
+
   test "failed imported edit keeps submitted brewdata including blank values" do
     imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93", "pressure" => "9"}}))
     patch shot_url(imported), params: {shot: {espresso_enjoyment: "101", brewdata: {"settings/temperature" => "94", "settings/pressure" => ""}}}
@@ -339,6 +346,26 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='shot[brewdata][settings/pressure]'][value='']"
     assert_equal "93", imported.reload.shot_data.brewdata.dig("settings", "temperature")
     assert_equal "9", imported.shot_data.brewdata.dig("settings", "pressure")
+  end
+
+  def stored_brewdata(shot)
+    JSON.parse(Zlib.gunzip(ShotData.download(shot.id)))["brewdata"]
+  end
+
+  test "imported edit uploads the object once with the new value, keeps other types and moves updated_at" do
+    imported = create(:shot, :with_information, user: @user, profile_title: "Title", shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93", "pressure" => 9}}))
+    Shot.where(id: imported.id).update_all(updated_at: 1.day.ago) # rubocop:disable Rails/SkipsModelValidations
+    updated_at = Shot.find(imported.id).updated_at
+
+    uploads = count_shot_data_uploads do
+      patch shot_url(imported), params: {shot: {profile_title: "Title", brewdata: {"settings/temperature" => "94"}}}
+      assert_response :see_other
+    end
+
+    after = Shot.find(imported.id)
+    assert_equal 1, uploads
+    assert_equal({"settings" => {"temperature" => "94", "pressure" => 9}}, stored_brewdata(after))
+    assert_operator after.updated_at, :>, updated_at
   end
 
   test "imported edit without brewdata changes does not upload or download" do
@@ -350,6 +377,110 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_equal 0, downloads
+  end
+
+  test "unchanged edit form round trip makes no upload and no UPDATE" do
+    shot = Shot.from_file(@user, Rails.root.join("test/files/beanconqueror_real.json").read)
+    shot.save!
+    shot.update_column(:updated_at, 1.hour.ago) # rubocop:disable Rails/SkipsModelValidations
+    shot = Shot.find(shot.id)
+    object = ShotData.download(shot.id)
+    updated_at = shot.updated_at
+
+    get edit_shot_url(shot)
+    inputs = css_select("input[name^='shot[brewdata]']").to_h { [it["name"][/\[brewdata\]\[(.+)\]\z/, 1], it["value"]] }
+    assert_operator inputs.size, :>, 5
+
+    uploads = count_shot_data_uploads do
+      updates = shot_updates { patch shot_url(shot), params: {shot: {profile_title: shot.profile_title, brewdata: inputs}} }
+      assert_response :see_other
+      assert_empty updates
+    end
+
+    assert_equal 0, uploads
+    assert_equal object, ShotData.download(shot.id)
+    assert_equal updated_at, Shot.find(shot.id).updated_at
+  end
+
+  test "changing one brewdata value uploads once, keeps untouched types and shows everywhere" do
+    shot = Shot.from_file(@user, Rails.root.join("test/files/beanconqueror_real.json").read)
+    shot.public = true
+    shot.save!
+    shot = Shot.find(shot.id)
+    original = stored_brewdata(shot)
+    assert_equal 10, original.dig("bean", "cost")
+    assert_equal true, original.dig("bean", "decaffeinated")
+
+    get edit_shot_url(shot)
+    inputs = css_select("input[name^='shot[brewdata]']").to_h { [it["name"][/\[brewdata\]\[(.+)\]\z/, 1], it["value"]] }
+    inputs["bean/name"] = "Edited name"
+
+    uploads = count_shot_data_uploads do
+      patch shot_url(shot), params: {shot: {profile_title: shot.profile_title, brewdata: inputs}}
+      assert_response :see_other
+    end
+
+    assert_equal 1, uploads
+    assert_equal original.deep_merge("bean" => {"name" => "Edited name"}), stored_brewdata(shot)
+    get shot_url(shot)
+    assert_select "td", text: "Edited name"
+    get edit_shot_url(shot)
+    assert_select "input[name='shot[brewdata][bean/name]'][value='Edited name']"
+    get api_shot_url(shot, format: :json)
+    assert_equal "Edited name", response.parsed_body.dig("brewdata", "bean", "name")
+  end
+
+  test "failed imported edit does not upload" do
+    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
+
+    uploads = count_shot_data_uploads do
+      patch shot_url(imported), params: {shot: {espresso_enjoyment: "101", brewdata: {"settings/temperature" => "94"}}}
+      assert_response :unprocessable_content
+    end
+
+    assert_equal 0, uploads
+    assert_equal({"settings" => {"temperature" => "93"}}, stored_brewdata(imported))
+  end
+
+  test "brewdata params on a shot without data are ignored" do
+    uploads = count_shot_data_uploads do
+      patch shot_url(@shot), params: {shot: {profile_title: "Manual", brewdata: {"settings/temperature" => "94"}}}
+    end
+
+    assert_response :see_other
+    assert_equal 0, uploads
+    assert_equal "Manual", @shot.reload.profile_title
+    assert_nil @shot.parser
+  end
+
+  test "imported edit ignores nested brewdata values" do
+    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
+
+    uploads = count_shot_data_uploads do
+      patch shot_url(imported), params: {shot: {profile_title: "x", brewdata: {"settings/temperature" => {"x" => "y"}}}}
+    end
+
+    assert_response :see_other
+    assert_equal 0, uploads
+    assert_equal({"settings" => {"temperature" => "93"}}, stored_brewdata(imported))
+  end
+
+  test "imported edit cannot overwrite the parser through brewdata" do
+    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::DecentTcl", "settings" => {"temperature" => "93"}}))
+
+    patch shot_url(imported), params: {shot: {profile_title: "x", brewdata: {"parser/Decent" => "Evil", "settings/temperature" => "94"}}}
+    assert_response :see_other
+    imported = Shot.find(imported.id)
+    assert_equal "Parsers::DecentTcl", imported.parser
+    assert_equal({"parser" => "Parsers::DecentTcl", "settings" => {"temperature" => "94"}}, stored_brewdata(imported))
+  end
+
+  test "imported edit ignores unknown brewdata groups" do
+    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
+
+    patch shot_url(imported), params: {shot: {profile_title: "x", brewdata: {"missing/key" => "1", "settings/temperature" => "94"}}}
+    assert_response :see_other
+    assert_equal({"settings" => {"temperature" => "94"}}, stored_brewdata(imported))
   end
 
   test "manual create enforces daily limit by creation date" do

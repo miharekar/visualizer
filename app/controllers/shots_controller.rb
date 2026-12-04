@@ -77,8 +77,11 @@ class ShotsController < ApplicationController
 
   def update
     authorize! @shot
-    if save_form_shot
+    saved = @shot.with_lock do
       apply_brewdata_updates
+      save_form_shot
+    end
+    if saved
       redirect_to @shot, notice: "Shot successfully updated.", status: :see_other
     else
       load_coffee_bags_for_form

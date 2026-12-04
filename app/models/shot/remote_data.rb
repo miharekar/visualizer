@@ -29,6 +29,10 @@ class Shot
     def shot_data=(shot_data)
       shot_data.shot = self
       @shot_data = shot_data
+      shot_data_will_change!
+    end
+
+    def shot_data_will_change!
       @shot_data_changed = true
     end
 
@@ -59,6 +63,7 @@ class Shot
     def sync_shot_data_columns
       self.parser = shot_data.parser
       self.has_profile = shot_data.has_profile?
+      self.updated_at = Time.current if persisted?
     end
 
     def upload_shot_data
