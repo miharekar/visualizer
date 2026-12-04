@@ -8,7 +8,7 @@ class JournalsControllerTest < ActionDispatch::IntegrationTest
     host! "visualizer.test"
     https!
     @user = create(:user, :premium, timezone: "Ljubljana", journal_enabled: true)
-    @shot = create(:shot, :with_information, user: @user, duration: 28, bean_weight: "18", espresso_notes: "<p><strong>Sweet</strong></p>")
+    @shot = create(:shot, :with_shot_data, user: @user, duration: 28, bean_weight: "18", espresso_notes: "<p><strong>Sweet</strong></p>")
     sign_in(@user)
   end
 

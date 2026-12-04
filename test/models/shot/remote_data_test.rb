@@ -33,7 +33,7 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
     assert_equal data.data, shot.shot_data.data
   end
 
-  test "information round trips nil fields" do
+  test "shot data round trips nil fields" do
     shot = create(:shot, shot_data: ShotData.new)
 
     assert_equal({"data" => nil, "timeframe" => nil, "brewdata" => nil, "profile_fields" => nil, "extra" => nil}, stored(shot))
@@ -48,7 +48,7 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
     assert shot.has_profile
   end
 
-  test "assigning new information uploads it and persists" do
+  test "assigning new shot data uploads it and persists" do
     shot = create(:shot, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "1"}}))
     shot = Shot.find(shot.id)
 
@@ -83,7 +83,7 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
   end
 
   test "unchanged save does not upload" do
-    shot = Shot.find(create(:shot, :with_information).id)
+    shot = Shot.find(create(:shot, :with_shot_data).id)
     calls = 0
 
     stub_service(:upload, proc { |*, **| calls += 1 }) do
@@ -105,7 +105,7 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
     assert_equal 0, calls
   end
 
-  test "information is nil without touching storage when parser is nil" do
+  test "shot data is nil without touching storage when parser is nil" do
     shot = create(:shot)
 
     downloads = count_shot_data_downloads { assert_nil Shot.find(shot.id).shot_data }
@@ -113,8 +113,8 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
     assert_equal 0, downloads
   end
 
-  test "information downloads once per record" do
-    shot = Shot.find(create(:shot, :with_information).id)
+  test "shot data downloads once per record" do
+    shot = Shot.find(create(:shot, :with_shot_data).id)
 
     downloads = count_shot_data_downloads { 3.times { shot.shot_data } }
 
@@ -122,14 +122,14 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
   end
 
   test "missing object raises instead of falling back" do
-    shot = create(:shot, :with_information)
+    shot = create(:shot, :with_shot_data)
     ShotData.delete(shot.id)
 
     assert_raises(ActiveStorage::FileNotFoundError) { Shot.find(shot.id).shot_data }
   end
 
   test "destroying the shot enqueues the delete job which removes the object" do
-    shot = create(:shot, :with_information)
+    shot = create(:shot, :with_shot_data)
     assert stored(shot)
 
     assert_enqueued_with(job: ShotDataDeleteJob, args: [shot.id]) { shot.destroy! }
@@ -139,7 +139,7 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
   end
 
   test "a failing delete does not make destroy raise" do
-    shot = create(:shot, :with_information)
+    shot = create(:shot, :with_shot_data)
 
     stub_service(:delete, proc { |*| raise "r2 down" }) do
       assert_enqueued_with(job: ShotDataDeleteJob, args: [shot.id]) { shot.destroy! }
@@ -148,22 +148,22 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
   end
 
   test "delete job is a no-op when the object is already gone" do
-    shot = create(:shot, :with_information)
+    shot = create(:shot, :with_shot_data)
 
     2.times { ShotDataDeleteJob.perform_now(shot.id) }
 
     assert_not ShotData.remote_service.exist?("shots/#{shot.id}")
   end
 
-  test "with_information factory trait writes the object" do
-    shot = create(:shot, :with_information)
+  test "with_shot_data factory trait writes the object" do
+    shot = create(:shot, :with_shot_data)
 
     assert_equal [0, 1], stored(shot)["timeframe"]
     assert_equal "Parsers::DecentTcl", shot.reload.parser
   end
 
   test "preload downloads concurrently and memoizes" do
-    shots = Array.new(3) { Shot.find(create(:shot, :with_information).id) } + [create(:shot)]
+    shots = Array.new(3) { Shot.find(create(:shot, :with_shot_data).id) } + [create(:shot)]
 
     downloads = count_shot_data_downloads { Shot.preload_shot_data(shots) }
     assert_equal 3, downloads
@@ -172,7 +172,7 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
   end
 
   test "preload downloads shots at the same time" do
-    shots = Array.new(3) { Shot.find(create(:shot, :with_information).id) }
+    shots = Array.new(3) { Shot.find(create(:shot, :with_shot_data).id) }
 
     peak = peak_shot_data_downloads { Shot.preload_shot_data(shots) }
 
@@ -180,7 +180,7 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
   end
 
   test "preload makes no database queries from its threads" do
-    shots = Array.new(3) { Shot.find(create(:shot, :with_information).id) }
+    shots = Array.new(3) { Shot.find(create(:shot, :with_shot_data).id) }
     queried = db_threads { Shot.preload_shot_data(shots) }
 
     assert_equal [], queried.uniq - [Thread.current]
@@ -188,7 +188,7 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
   end
 
   test "reload drops the memoized data and the pending change" do
-    shot = Shot.find(create(:shot, :with_information).id)
+    shot = Shot.find(create(:shot, :with_shot_data).id)
     shot.shot_data
     shot.shot_data = ShotData.new(timeframe: [9, 9])
     ShotData.new(shot:, timeframe: [5, 6], brewdata: {"parser" => "Parsers::DecentTcl"}).upload
@@ -242,7 +242,7 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
   end
 
   test "creating a shot with data does not need an updated_at bump" do
-    shot = create(:shot, :with_information)
+    shot = create(:shot, :with_shot_data)
 
     assert_equal shot.created_at, shot.updated_at
   end

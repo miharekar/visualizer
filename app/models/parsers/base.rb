@@ -82,7 +82,7 @@ module Parsers
         shot.profile_title = profile_title
         shot.duration = calculate_duration
         extract_fields_from_extra(shot)
-        set_information(shot)
+        set_shot_data(shot)
         set_coffee_bag(shot)
         shot.roast_date = shot.parsed_roast_date&.strftime(user.date_format_string)
       elsif file.start_with?("advanced_shot")
@@ -119,7 +119,7 @@ module Parsers
       nil
     end
 
-    def set_information(shot)
+    def set_shot_data(shot)
       brewdata["parser"] = self.class.name
       shot.shot_data = ShotData.new(data:, timeframe:, brewdata:, profile_fields:, extra:)
     end

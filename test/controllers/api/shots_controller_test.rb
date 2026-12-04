@@ -182,7 +182,7 @@ module Api
     end
 
     test "shot without a profile has no profile_url and profile download is rejected" do
-      shot = FactoryBot.create(:shot, :with_information, user:, shot_data: ShotData.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => nil)))
+      shot = FactoryBot.create(:shot, :with_shot_data, user:, shot_data: ShotData.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => nil)))
 
       get api_shot_url(shot), headers: auth_headers(user), as: :json
       assert_response :success
@@ -202,7 +202,7 @@ module Api
 
     test "profile download serves tcl for a json-only decent shot" do
       json = {"title" => "Simple", "steps" => [{"name" => "fill", "pump" => "flow", "flow" => 8, "seconds" => 20, "temperature" => 88}]}
-      shot = FactoryBot.create(:shot, :with_information, user:, shot_data: ShotData.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => json)))
+      shot = FactoryBot.create(:shot, :with_shot_data, user:, shot_data: ShotData.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => json)))
 
       get api_shot_url(shot), headers: auth_headers(user), as: :json
       assert_includes response.parsed_body.keys, "profile_url"
@@ -215,7 +215,7 @@ module Api
     end
 
     test "profile download serves json for a gaggimate-style shot" do
-      shot = FactoryBot.create(:shot, :with_information, user:, shot_data: ShotData.new(profile_fields: {"label" => "Foo"}))
+      shot = FactoryBot.create(:shot, :with_shot_data, user:, shot_data: ShotData.new(profile_fields: {"label" => "Foo"}))
 
       get api_shot_profile_url(shot), headers: auth_headers(user)
       assert_response :success
@@ -393,7 +393,7 @@ module Api
     end
 
     test "shot lists make no storage downloads and still link profiles" do
-      shot = FactoryBot.create(:shot, :with_information, user:, shot_data: ShotData.new(profile_fields: {"label" => "Foo"}))
+      shot = FactoryBot.create(:shot, :with_shot_data, user:, shot_data: ShotData.new(profile_fields: {"label" => "Foo"}))
       create(:shared_shot, shot:, user:)
 
       downloads = count_shot_data_downloads do
@@ -410,7 +410,7 @@ module Api
     end
 
     test "shared with_data downloads each shot once" do
-      2.times { create(:shared_shot, shot: FactoryBot.create(:shot, :with_information, user:), user:) }
+      2.times { create(:shared_shot, shot: FactoryBot.create(:shot, :with_shot_data, user:), user:) }
 
       downloads = count_shot_data_downloads do
         get shared_api_shots_url(with_data: 1), headers: auth_headers(user), as: :json
@@ -422,7 +422,7 @@ module Api
     end
 
     test "shared with_data downloads shots at the same time" do
-      3.times { create(:shared_shot, shot: FactoryBot.create(:shot, :with_information, user:), user:) }
+      3.times { create(:shared_shot, shot: FactoryBot.create(:shot, :with_shot_data, user:), user:) }
 
       peak = peak_shot_data_downloads do
         get shared_api_shots_url(with_data: 1), headers: auth_headers(user), as: :json

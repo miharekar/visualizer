@@ -99,7 +99,7 @@ class ParsedShotTest < ActiveSupport::TestCase
   test "fahrenheit? should return true only if extra enable_fahrenheit is 1" do
     {1 => true, "1" => true, 0 => false, "0" => false, nil => false}.each do |value, expected|
       shot_data = ShotData.new(data: {"espresso_weight" => [0, 1]}, timeframe: [0, 1], extra: {"enable_fahrenheit" => value}.compact)
-      shot = build_stubbed(:shot, :with_information, shot_data:)
+      shot = build_stubbed(:shot, :with_shot_data, shot_data:)
       assert_equal expected, ShotChart::ParsedShot.new(shot).fahrenheit?, "enable_fahrenheit=#{value.inspect}"
     end
   end

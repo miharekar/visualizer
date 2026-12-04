@@ -67,7 +67,7 @@ module Parsers
       assert_equal "99", shot.coffee_bag.quality_score
       assert_equal "Schokolade, Haselnuss, Rund", shot.coffee_bag.tasting_notes
     end
-    test "extracts real beanconqueror file with id to an existing shot and overwrites the information" do
+    test "extracts real beanconqueror file with id to an existing shot and overwrites the shot data" do
       user = create(:user)
       shot = new_shot("test/files/beanconqueror_real.json", user:)
       assert shot.valid?
@@ -129,7 +129,7 @@ module Parsers
       assert_not_equal "00000244-0bad-4ddd-ac8f-fe7b29e10313", shot.id
     end
 
-    test "extracts real beanconqueror file with standard id to an existing shot and overwrites the information" do
+    test "extracts real beanconqueror file with standard id to an existing shot and overwrites the shot data" do
       user = create(:user)
       create(:shot, id: "2a8479ed-6487-446e-b16b-de1c137e0cc0", user:, bean_brand: "test")
       shot = new_shot("test/files/beanconqueror_real_with_id_standard.json", user:)

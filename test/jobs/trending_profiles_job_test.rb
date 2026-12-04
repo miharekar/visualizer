@@ -3,8 +3,8 @@ require "test_helper"
 class TrendingProfilesJobTest < ActiveJob::TestCase
   test "writes trending stats to cache" do
     recent_time = 3.hours.ago
-    create(:shot, :with_information, public: true, profile_title: "Sweet Bloom", start_time: recent_time, espresso_enjoyment: 84, bean_weight: 18, drink_weight: 54, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Beanconqueror"}))
-    create(:shot, :with_information, public: false, profile_title: "Private Flow", start_time: recent_time, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino"}))
+    create(:shot, :with_shot_data, public: true, profile_title: "Sweet Bloom", start_time: recent_time, espresso_enjoyment: 84, bean_weight: 18, drink_weight: 54, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Beanconqueror"}))
+    create(:shot, :with_shot_data, public: false, profile_title: "Private Flow", start_time: recent_time, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino"}))
 
     TrendingProfilesJob.perform_now
 
@@ -15,9 +15,9 @@ class TrendingProfilesJobTest < ActiveJob::TestCase
     assert_equal [{name: "Beanconqueror", count: 1}], trending[:parsers]
   end
 
-  test "parsers only count shots that have information" do
+  test "parsers only count shots that have shot data" do
     recent_time = 3.hours.ago
-    create(:shot, :with_information, public: true, start_time: recent_time, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino"}))
+    create(:shot, :with_shot_data, public: true, start_time: recent_time, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino"}))
     create(:shot, public: true, start_time: recent_time)
 
     TrendingProfilesJob.perform_now

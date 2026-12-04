@@ -39,11 +39,11 @@ class Shot
       json.compact
     end
 
-    def default_json(include_information:)
+    def default_json(with_data:)
       json = attributes.slice(*ALLOWED_ATTRIBUTES)
       json["bean_notes"] = rich_text_html(:bean_notes)
       json["espresso_notes"] = rich_text_html(:espresso_notes)
-      add_brew_data(json) if include_information
+      add_brew_data(json) if with_data
       json.merge(visualizer_attributes.slice(*%i[start_time updated_at user_name metadata tags profile_url image_url roaster_id coffee_bag_id private_notes fragrance aroma flavor aftertaste acidity bitterness sweetness mouthfeel]))
     end
 

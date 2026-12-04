@@ -144,8 +144,8 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "compare downloads both shots at the same time" do
-    first = create(:shot, :with_information, user: @user)
-    second = create(:shot, :with_information, user: @user)
+    first = create(:shot, :with_shot_data, user: @user)
+    second = create(:shot, :with_shot_data, user: @user)
 
     peak = peak_shot_data_downloads do
       get "/shots/#{first.id}/compare/#{second.id}"
@@ -156,8 +156,8 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show offers the profile download only for a shot with a profile" do
-    with_profile = create(:shot, :with_information, user: @user, duration: 30, shot_data: ShotData.new(data: {"espresso_weight" => [0, 1]}, timeframe: [0, 1], profile_fields: {"label" => "Foo"}))
-    without_profile = create(:shot, :with_information, user: @user, duration: 30)
+    with_profile = create(:shot, :with_shot_data, user: @user, duration: 30, shot_data: ShotData.new(data: {"espresso_weight" => [0, 1]}, timeframe: [0, 1], profile_fields: {"label" => "Foo"}))
+    without_profile = create(:shot, :with_shot_data, user: @user, duration: 30)
 
     get shot_url(with_profile)
     assert_select "a[title='Download this profile'][href=?]", api_shot_profile_path(with_profile)
@@ -318,7 +318,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_equal Time.utc(2025, 1, 1, 12), @shot.reload.start_time
     assert_equal 32, @shot.duration
 
-    imported = create(:shot, :with_information, user: @user, duration: 25)
+    imported = create(:shot, :with_shot_data, user: @user, duration: 25)
     original_time = imported.reload.start_time
     get edit_shot_url(imported)
     assert_response :success
@@ -339,7 +339,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "failed imported edit keeps submitted brewdata including blank values" do
-    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93", "pressure" => "9"}}))
+    imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93", "pressure" => "9"}}))
     patch shot_url(imported), params: {shot: {espresso_enjoyment: "101", brewdata: {"settings/temperature" => "94", "settings/pressure" => ""}}}
     assert_response :unprocessable_content
     assert_select "input[name='shot[brewdata][settings/temperature]'][value='94']"
@@ -353,7 +353,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "imported edit uploads the object once with the new value, keeps other types and moves updated_at" do
-    imported = create(:shot, :with_information, user: @user, profile_title: "Title", shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93", "pressure" => 9}}))
+    imported = create(:shot, :with_shot_data, user: @user, profile_title: "Title", shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93", "pressure" => 9}}))
     Shot.where(id: imported.id).update_all(updated_at: 1.day.ago) # rubocop:disable Rails/SkipsModelValidations
     updated_at = Shot.find(imported.id).updated_at
 
@@ -369,7 +369,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "imported edit without brewdata changes does not upload or download" do
-    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
+    imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
 
     downloads = count_shot_data_downloads do
       patch shot_url(imported), params: {shot: {profile_title: "Edited"}}
@@ -431,7 +431,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "failed imported edit does not upload" do
-    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
+    imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
 
     uploads = count_shot_data_uploads do
       patch shot_url(imported), params: {shot: {espresso_enjoyment: "101", brewdata: {"settings/temperature" => "94"}}}
@@ -454,7 +454,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "imported edit ignores nested brewdata values" do
-    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
+    imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
 
     uploads = count_shot_data_uploads do
       patch shot_url(imported), params: {shot: {profile_title: "x", brewdata: {"settings/temperature" => {"x" => "y"}}}}
@@ -466,7 +466,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "imported edit cannot overwrite the parser through brewdata" do
-    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::DecentTcl", "settings" => {"temperature" => "93"}}))
+    imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::DecentTcl", "settings" => {"temperature" => "93"}}))
 
     patch shot_url(imported), params: {shot: {profile_title: "x", brewdata: {"parser/Decent" => "Evil", "settings/temperature" => "94"}}}
     assert_response :see_other
@@ -476,7 +476,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "imported edit ignores unknown brewdata groups" do
-    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
+    imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
 
     patch shot_url(imported), params: {shot: {profile_title: "x", brewdata: {"missing/key" => "1", "settings/temperature" => "94"}}}
     assert_response :see_other

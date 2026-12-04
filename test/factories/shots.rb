@@ -10,7 +10,7 @@ FactoryBot.define do
       sequence(:airtable_id, 1000) { "rec#{it}" }
     end
 
-    trait :with_information do
+    trait :with_shot_data do
       sha { SecureRandom.hex(20) }
       shot_data { ShotData.new(data: {"espresso_weight" => [0, 1]}, timeframe: [0, 1]) }
     end

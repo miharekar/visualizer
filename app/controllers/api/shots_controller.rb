@@ -15,7 +15,7 @@ module Api
     def index
       shots, paging = paginate(shots_for_index, with_counts: own_shots?)
       data = if params[:full].present?
-        shots.with_notes.includes(:tags, :user, coffee_bag: :roaster, image_attachment: :blob).map { it.default_json(include_information: false) }
+        shots.with_notes.includes(:tags, :user, coffee_bag: :roaster, image_attachment: :blob).map { it.default_json(with_data: false) }
       else
         shots.select(:id, :start_time, :user_id, :updated_at).includes(:user).map { shot_summary(it) }
       end
@@ -29,7 +29,7 @@ module Api
 
     def show
       with_shot do |shot|
-        render json: shot.to_api_json(format: params[:format], include_information: !params[:essentials].presence)
+        render json: shot.to_api_json(format: params[:format], with_data: !params[:essentials].presence)
       end
     end
     alias_method :download, :show
@@ -53,12 +53,12 @@ module Api
     def shared
       shared = SharedShot.find_by(code: params[:code].to_s.upcase)
       if shared
-        render json: shared.shot.to_api_json(format: params[:format], include_information: params[:with_data].presence)
+        render json: shared.shot.to_api_json(format: params[:format], with_data: params[:with_data].presence)
       elsif Current.user.present? && params[:code].blank?
         distinct_shots = Current.user.shared_shots.distinct.pluck(:shot_id)
         shots = Shot.where(id: distinct_shots).with_notes.includes(:tags, :user, coffee_bag: :roaster, image_attachment: :blob)
         Shot.preload_shot_data(shots.to_a) if params[:with_data].present?
-        render json: shots.map { it.to_api_json(format: params[:format], include_information: params[:with_data].presence) }
+        render json: shots.map { it.to_api_json(format: params[:format], with_data: params[:with_data].presence) }
       else
         render json: {error: "Shared shot not found"}, status: :not_found
       end
@@ -84,7 +84,7 @@ module Api
         raise ActiveRecord::Rollback unless saved
       end
       if saved
-        render json: @shot.to_api_json(format: params[:format], include_information: !params[:essentials].presence)
+        render json: @shot.to_api_json(format: params[:format], with_data: !params[:essentials].presence)
       else
         render json: {error: @shot.errors.full_messages.join(", ")}, status: :unprocessable_content
       end
