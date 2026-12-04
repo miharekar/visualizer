@@ -35,7 +35,6 @@ class ShotsController < ApplicationController
 
   def compare
     @comparison = Shot.find(params[:comparison])
-    Shot.preload_shot_data([@shot, @comparison])
     @chart = ShotChartCompare.new(@shot, @comparison, Current.user)
   rescue ActiveRecord::RecordNotFound
     flash[:alert] = "Comparison shot not found!"

@@ -10,6 +10,10 @@ class ShotData
     "shots/#{shot_id}"
   end
 
+  def self.cache_key(shot_id)
+    "shot_data/#{shot_id}"
+  end
+
   def self.download(shot_id)
     remote_service.download(remote_key(shot_id))
   end
@@ -20,6 +24,7 @@ class ShotData
 
   def self.delete(shot_id)
     remote_service.delete(remote_key(shot_id))
+    Rails.cache.delete(cache_key(shot_id))
   end
 
   attr_accessor :shot
@@ -35,7 +40,9 @@ class ShotData
   end
 
   def upload
-    self.class.remote_service.upload(self.class.remote_key(shot.id), StringIO.new(Zlib.gzip(JSON.generate(payload.as_json))), content_type: "application/gzip")
+    body = Zlib.gzip(JSON.generate(payload.as_json))
+    self.class.remote_service.upload(self.class.remote_key(shot.id), StringIO.new(body), content_type: "application/gzip")
+    Rails.cache.write(self.class.cache_key(shot.id), body, compress: false)
   end
 
   def extra

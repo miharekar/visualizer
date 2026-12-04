@@ -111,7 +111,8 @@ bundle exec kamal accessory details hotcell  # expect "(healthy)" on hvapp and h
 - `Shot` is the core brew record with profile metadata, attachments, tags, and optional `ShotData` for charting.
 - `ShotData` is a plain object: data, timeframe, brewdata, profile_fields, extra, plus `ShotData::Profile`. `parser_name` detects the source. It is one gzipped JSON object per shot at `shots/<shot_id>` in R2, loaded lazily by `Shot#shot_data`, and nil without a request when `shots.parser` is nil.
 - Writes: parsers assign `shot_data=` on create or re-upload; brewdata edits change it in place and call `shot_data_will_change!` under `@shot.with_lock`. The next save uploads inside the save transaction (a failed upload rolls back), sets `parser`/`has_profile`, and bumps `updated_at` on persisted shots. Code that only needs the parser or profile flag reads the `shots` columns, never `shot_data`.
-- Deleting a shot enqueues `ShotDataDeleteJob` after commit. Pages with many shots use `Shot.preload_shot_data` (parallel downloads, no DB in threads).
+- The gzipped object is cached in Solid Cache under `shot_data/<shot_id>`: `ShotData#upload` is the only R2 writer and overwrites the entry after the R2 upload, reads fill it on a miss, and `ShotData.delete` removes it.
+- Deleting a shot enqueues `ShotDataDeleteJob` after commit.
 - Brewdata edits (`Shots::Editing#apply_brewdata_updates`) write only String values in Hash groups that differ from the current value (by `to_s`), so untouched values keep their types and an unchanged form uploads nothing; `parser` and unknown groups can't be edited.
 - `CoffeeBag` belongs to a `Roaster`; canonical roaster/bag records back autocomplete and community sharing.
 - Coffee bag freezer lifecycle uses `frozen_date` and `defrosted_date` naming consistently across model/controller/views/API. Freezer events are `freezer.put_in` and `freezer.take_out`.

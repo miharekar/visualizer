@@ -13,13 +13,6 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
     service.singleton_class.remove_method(method)
   end
 
-  def db_threads
-    threads = Concurrent::Array.new
-    callback = ->(*, payload) { threads << Thread.current unless payload[:name] == "SCHEMA" }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    threads
-  end
-
   test "from_file uploads all five fields on create and sets the shot columns" do
     shot = Shot.from_file(create(:user), File.read("test/files/20210921T085910.shot"))
     data = shot.shot_data
@@ -80,6 +73,58 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
     end
 
     assert_equal "Parsers::Gaggiuino", Shot.find(shot.id).parser
+    assert_equal "Parsers::Gaggiuino", Shot.find(shot.id).shot_data.parser
+  end
+
+  test "a fresh read after a create makes no download" do
+    shot = create(:shot, :with_shot_data)
+
+    assert_equal 0, count_shot_data_downloads { assert_equal [0, 1], Shot.find(shot.id).shot_data.timeframe }
+  end
+
+  test "a fresh read after an in-place brewdata edit makes no download and sees the edit" do
+    shot = Shot.find(create(:shot, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "old"}})).id)
+    shot.shot_data.brewdata["g"]["k"] = "new"
+    shot.shot_data_will_change!
+    shot.save!
+
+    assert_equal 0, count_shot_data_downloads { assert_equal "new", Shot.find(shot.id).shot_data.brewdata.dig("g", "k") }
+  end
+
+  test "a fresh read after a re-upload makes no download and sees the new data" do
+    user = create(:user)
+    content = File.read("test/files/beanconqueror_real.json")
+    shot = Shot.from_file(user, content)
+    shot.save!
+    again = Shot.from_file(user, content.sub('"cost": 10', '"cost": 11'))
+    again.save!
+
+    assert_equal shot.id, again.id
+    assert_equal 0, count_shot_data_downloads { assert_equal 11, Shot.find(shot.id).shot_data.brewdata.dig("bean", "cost") }
+  end
+
+  test "an unrelated update keeps the cache entry" do
+    shot = create(:shot, :with_shot_data)
+    shot.update!(profile_title: "Changed")
+
+    assert_equal 0, count_shot_data_downloads { Shot.find(shot.id).shot_data }
+  end
+
+  test "a cold cache downloads once and then serves from the cache" do
+    shot = create(:shot, :with_shot_data)
+    Rails.cache.clear
+
+    assert_equal 1, count_shot_data_downloads { Shot.find(shot.id).shot_data }
+    assert_equal 0, count_shot_data_downloads { Shot.find(shot.id).shot_data }
+  end
+
+  test "the delete job removes the cache entry" do
+    shot = create(:shot, :with_shot_data)
+    assert Rails.cache.exist?(ShotData.cache_key(shot.id))
+
+    ShotDataDeleteJob.perform_now(shot.id)
+
+    assert_not Rails.cache.exist?(ShotData.cache_key(shot.id))
   end
 
   test "unchanged save does not upload" do
@@ -115,6 +160,7 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
 
   test "shot data downloads once per record" do
     shot = Shot.find(create(:shot, :with_shot_data).id)
+    Rails.cache.clear
 
     downloads = count_shot_data_downloads { 3.times { shot.shot_data } }
 
@@ -160,31 +206,6 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
 
     assert_equal [0, 1], stored(shot)["timeframe"]
     assert_equal "Parsers::DecentTcl", shot.reload.parser
-  end
-
-  test "preload downloads concurrently and memoizes" do
-    shots = Array.new(3) { Shot.find(create(:shot, :with_shot_data).id) } + [create(:shot)]
-
-    downloads = count_shot_data_downloads { Shot.preload_shot_data(shots) }
-    assert_equal 3, downloads
-
-    assert_equal 0, count_shot_data_downloads { shots.each(&:shot_data) }
-  end
-
-  test "preload downloads shots at the same time" do
-    shots = Array.new(3) { Shot.find(create(:shot, :with_shot_data).id) }
-
-    peak = peak_shot_data_downloads { Shot.preload_shot_data(shots) }
-
-    assert_operator peak, :>, 1
-  end
-
-  test "preload makes no database queries from its threads" do
-    shots = Array.new(3) { Shot.find(create(:shot, :with_shot_data).id) }
-    queried = db_threads { Shot.preload_shot_data(shots) }
-
-    assert_equal [], queried.uniq - [Thread.current]
-    shots.each { assert_equal [0, 1], it.shot_data.timeframe }
   end
 
   test "reload drops the memoized data and the pending change" do

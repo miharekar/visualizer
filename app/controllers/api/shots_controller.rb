@@ -57,7 +57,6 @@ module Api
       elsif Current.user.present? && params[:code].blank?
         distinct_shots = Current.user.shared_shots.distinct.pluck(:shot_id)
         shots = Shot.where(id: distinct_shots).with_notes.includes(:tags, :user, coffee_bag: :roaster, image_attachment: :blob)
-        Shot.preload_shot_data(shots.to_a) if params[:with_data].present?
         render json: shots.map { it.to_api_json(format: params[:format], with_data: params[:with_data].presence) }
       else
         render json: {error: "Shared shot not found"}, status: :not_found

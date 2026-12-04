@@ -56,25 +56,6 @@ class ActiveSupport::TestCase
     service.singleton_class.remove_method(:upload)
   end
 
-  def peak_shot_data_downloads
-    service = ShotData.remote_service
-    original = service.method(:download)
-    active = Concurrent::AtomicFixnum.new
-    peak = Concurrent::AtomicFixnum.new
-    service.define_singleton_method(:download) do |*args, **options|
-      current = active.increment
-      peak.update { [it, current].max }
-      sleep 0.2
-      original.call(*args, **options)
-    ensure
-      active.decrement
-    end
-    yield
-    peak.value
-  ensure
-    service.singleton_class.remove_method(:download)
-  end
-
   def capture_appsignal_messages
     messages = []
     original = Appsignal.method(:set_message)

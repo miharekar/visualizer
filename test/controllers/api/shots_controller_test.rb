@@ -408,6 +408,7 @@ module Api
     test "shot lists make no storage downloads and still link profiles" do
       shot = FactoryBot.create(:shot, :with_shot_data, user:, shot_data: ShotData.new(profile_fields: {"label" => "Foo"}))
       create(:shared_shot, shot:, user:)
+      Rails.cache.clear
 
       downloads = count_shot_data_downloads do
         get api_shots_url(full: 1), headers: auth_headers(user), as: :json
@@ -424,6 +425,7 @@ module Api
 
     test "shared with_data downloads each shot once" do
       2.times { create(:shared_shot, shot: FactoryBot.create(:shot, :with_shot_data, user:), user:) }
+      Rails.cache.clear
 
       downloads = count_shot_data_downloads do
         get shared_api_shots_url(with_data: 1), headers: auth_headers(user), as: :json
@@ -432,17 +434,6 @@ module Api
       end
 
       assert_equal 2, downloads
-    end
-
-    test "shared with_data downloads shots at the same time" do
-      3.times { create(:shared_shot, shot: FactoryBot.create(:shot, :with_shot_data, user:), user:) }
-
-      peak = peak_shot_data_downloads do
-        get shared_api_shots_url(with_data: 1), headers: auth_headers(user), as: :json
-        assert_response :success
-      end
-
-      assert_operator peak, :>, 1
     end
 
     test "index with full is rate limited more strictly" do

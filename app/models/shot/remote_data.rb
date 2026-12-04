@@ -2,24 +2,11 @@ class Shot
   module RemoteData
     extend ActiveSupport::Concern
 
-    PRELOAD_THREADS = 8
-
     included do
       before_save :sync_shot_data_columns, if: :shot_data_changed?
       after_save :upload_shot_data, if: :shot_data_changed?
       after_commit :shot_data_saved
       after_destroy_commit :delete_shot_data_later
-    end
-
-    class_methods do
-      def preload_shot_data(shots)
-        pending = shots.select(&:parser)
-        bodies = ActiveSupport::Dependencies.interlock.permit_concurrent_loads do
-          pending.each_slice(PRELOAD_THREADS).flat_map { |slice| slice.map { |shot| Thread.new { ShotData.download(shot.id) } }.map(&:value) }
-        end
-
-        pending.zip(bodies) { |shot, body| shot.load_shot_data(body) }
-      end
     end
 
     def shot_data
@@ -36,10 +23,6 @@ class Shot
       @shot_data_changed = true
     end
 
-    def load_shot_data(body)
-      @shot_data = ShotData.build(self, body)
-    end
-
     def beanconqueror?
       parser == Parsers::Beanconqueror.name
     end
@@ -53,7 +36,7 @@ class Shot
     private
 
     def download_shot_data
-      load_shot_data(ShotData.download(id)) if parser
+      ShotData.build(self, Rails.cache.fetch(ShotData.cache_key(id), compress: false) { ShotData.download(id) }) if parser
     end
 
     def shot_data_changed?

@@ -143,18 +143,6 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Comparison"
   end
 
-  test "compare downloads both shots at the same time" do
-    first = create(:shot, :with_shot_data, user: @user)
-    second = create(:shot, :with_shot_data, user: @user)
-
-    peak = peak_shot_data_downloads do
-      get "/shots/#{first.id}/compare/#{second.id}"
-      assert_response :success
-    end
-
-    assert_operator peak, :>, 1
-  end
-
   test "show offers the profile download only for a shot with a profile" do
     with_profile = create(:shot, :with_shot_data, user: @user, duration: 30, shot_data: ShotData.new(data: {"espresso_weight" => [0, 1]}, timeframe: [0, 1], profile_fields: {"label" => "Foo"}))
     without_profile = create(:shot, :with_shot_data, user: @user, duration: 30)
@@ -370,6 +358,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
 
   test "imported edit without brewdata changes does not upload or download" do
     imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
+    Rails.cache.clear
 
     downloads = count_shot_data_downloads do
       patch shot_url(imported), params: {shot: {profile_title: "Edited"}}
