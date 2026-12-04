@@ -148,10 +148,10 @@
             <%= link_to "upgrading to Premium", premium_index_path, class: "standard-link font-semibold" %>.
           </p>
         <% end %>
-        <% if @shot.information&.brewdata.present? %>
+        <% if @shot.shot_data&.brewdata.present? %>
           <div class="grid grid-cols-6 gap-6">
-            <%= f.fields_for :brewdata, @shot.information do |brewdata| %>
-              <% @shot.information.brewdata.each do |group, values| %>
+            <%= f.fields_for :brewdata, @shot.shot_data do |brewdata| %>
+              <% @shot.shot_data.brewdata.each do |group, values| %>
                 <% next if group == "brewFlow" || !values.is_a?(Hash) %>
                 <% values.each do |key, value| %>
                   <% value = brewdata_input_value(value) %>

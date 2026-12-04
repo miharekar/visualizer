@@ -60,8 +60,8 @@ class TrendingProfilesJob < ApplicationJob
 
   def top_parsers(scope)
     scope
-      .joins(:information)
-      .group("shot_informations.brewdata->>'parser'")
+      .where.not(parser: nil)
+      .group(:parser)
       .order(Arel.sql("COUNT(*) DESC"))
       .count
       .map do |parser, count|

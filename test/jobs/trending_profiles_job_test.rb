@@ -17,4 +17,15 @@ class TrendingProfilesJobTest < ActiveJob::TestCase
     assert_equal [{name: "Sweet Bloom", count: 1, avg_enjoyment: 84, avg_ratio: 3.0}], trending[:profiles]
     assert_equal [{name: "Beanconqueror", count: 1}], trending[:parsers]
   end
+
+  test "parsers only count shots that have information" do
+    recent_time = 3.hours.ago
+    gaggiuino = create(:shot, public: true, start_time: recent_time)
+    create(:shot_information, shot: gaggiuino, brewdata: {"parser" => "Parsers::Gaggiuino"})
+    create(:shot, public: true, start_time: recent_time)
+
+    TrendingProfilesJob.perform_now
+
+    assert_equal [{name: "Gaggiuino", count: 1}], Rails.cache.read("community/trending/24h")[:parsers]
+  end
 end

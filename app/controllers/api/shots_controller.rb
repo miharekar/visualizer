@@ -15,7 +15,7 @@ module Api
     def index
       shots, paging = paginate(shots_for_index, with_counts: own_shots?)
       data = if params[:full].present?
-        shots.with_notes.includes(:information, :tags, :user, coffee_bag: :roaster, image_attachment: :blob).map { it.default_json(include_information: false) }
+        shots.with_notes.includes(:tags, :user, coffee_bag: :roaster, image_attachment: :blob).map { it.default_json(include_information: false) }
       else
         shots.select(:id, :start_time, :user_id, :updated_at).includes(:user).map { shot_summary(it) }
       end
@@ -36,14 +36,14 @@ module Api
 
     def profile
       with_shot do |shot|
-        if shot.information.nil?
+        if shot.shot_data.nil?
           render json: {error: "Shot does not have a profile"}, status: :unprocessable_content
         elsif params[:format] == "csv"
-          send_data shot.information.csv_profile, filename: "#{shot.profile_title} from Visualizer.csv", type: "text/csv", disposition: "attachment"
-        elsif params[:format] != "json" && shot.information.tcl_profile_fields.present?
-          send_data shot.information.tcl_profile, filename: "#{shot.profile_title} from Visualizer.tcl", type: "application/x-tcl", disposition: "attachment"
-        elsif shot.information.has_profile?
-          send_data shot.information.json_profile, filename: "#{shot.profile_title} from Visualizer.json", type: "application/json", disposition: "attachment"
+          send_data shot.shot_data.csv_profile, filename: "#{shot.profile_title} from Visualizer.csv", type: "text/csv", disposition: "attachment"
+        elsif params[:format] != "json" && shot.shot_data.tcl_profile_fields.present?
+          send_data shot.shot_data.tcl_profile, filename: "#{shot.profile_title} from Visualizer.tcl", type: "application/x-tcl", disposition: "attachment"
+        elsif shot.shot_data.has_profile?
+          send_data shot.shot_data.json_profile, filename: "#{shot.profile_title} from Visualizer.json", type: "application/json", disposition: "attachment"
         else
           render json: {error: "Shot does not have a profile"}, status: :unprocessable_content
         end
@@ -56,7 +56,8 @@ module Api
         render json: shared.shot.to_api_json(format: params[:format], include_information: params[:with_data].presence)
       elsif Current.user.present? && params[:code].blank?
         distinct_shots = Current.user.shared_shots.distinct.pluck(:shot_id)
-        shots = Shot.where(id: distinct_shots).with_notes.includes(:information, :tags, :user, coffee_bag: :roaster, image_attachment: :blob)
+        shots = Shot.where(id: distinct_shots).with_notes.includes(:tags, :user, coffee_bag: :roaster, image_attachment: :blob)
+        Shot.preload_shot_data(shots.to_a) if params[:with_data].present?
         render json: shots.map { it.to_api_json(format: params[:format], include_information: params[:with_data].presence) }
       else
         render json: {error: "Shared shot not found"}, status: :not_found

@@ -131,8 +131,8 @@
         <% end %>
         <%= metadata_pair("URL", web_link_to(shot.canonical_coffee_bag.url)) %>
       <% end %>
-      <% if shot.information&.brewdata.present? %>
-        <% shot.information.brewdata.each do |group, values| %>
+      <% if shot.shot_data&.brewdata.present? %>
+        <% shot.shot_data.brewdata.each do |group, values| %>
           <% next if group == "brewFlow" || !values.is_a?(Hash) %>
           <% values.each do |key, value| %>
             <% next if value.is_a?(Hash) || value.is_a?(Array) %>

@@ -22,6 +22,10 @@ class ShotInformation
         remote_service.upload(remote_key(shot_id), StringIO.new(body), content_type: "application/gzip")
       end
 
+      def download_remote_body(shot_id)
+        remote_service.download(remote_key(shot_id))
+      end
+
       def download_remote_payload(shot_id)
         JSON.parse(Zlib.gunzip(remote_service.download(remote_key(shot_id))))
       rescue ActiveStorage::FileNotFoundError
@@ -31,10 +35,6 @@ class ShotInformation
       def delete_remote_now(shot_id)
         remote_service.delete(remote_key(shot_id))
       end
-    end
-
-    def upload_remote
-      self.class.upload_remote_body(shot_id, remote_body)
     end
 
     def remote_body
@@ -62,12 +62,15 @@ class ShotInformation
     end
 
     def sync_remote
-      upload_remote
-      update_shot_columns
+      body = remote_body
+      self.class.upload_remote_body(shot_id, body)
+      update_shot_columns(body)
     end
 
-    def update_shot_columns
-      Shot.where(id: shot_id).update_all(parser:, has_profile: has_profile?) # rubocop:disable Rails/SkipsModelValidations
+    def update_shot_columns(body)
+      version = SecureRandom.hex(8)
+      Shot.where(id: shot_id).update_all(parser:, has_profile: has_profile?, information_version: version) # rubocop:disable Rails/SkipsModelValidations
+      Rails.cache.write(Shot.information_cache_key(shot_id), body, version:, compress: false)
     end
 
     def delete_remote_later

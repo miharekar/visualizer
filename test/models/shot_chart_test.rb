@@ -2,7 +2,7 @@ require "test_helper"
 
 class ShotChartTest < ActiveSupport::TestCase
   def shot_from_fixture(path = "test/files/meticulous.shot.json")
-    Shot.from_file(build_stubbed(:user), File.read(path))
+    with_shot_data(Shot.from_file(build_stubbed(:user), File.read(path)))
   end
 
   test "it keeps temperature series separate by default" do
@@ -70,7 +70,7 @@ class ShotChartTest < ActiveSupport::TestCase
     payload["temperature"]["mix_goal"] = payload.dig("temperature", "goal").map { |value| value.to_f + 2 }
     shot = Shot.from_file(build_stubbed(:user), JSON.generate(payload))
 
-    series = ShotChart.new(shot, build_stubbed(:user)).temperature_chart
+    series = ShotChart.new(with_shot_data(shot), build_stubbed(:user)).temperature_chart
     basket_goal = series.find { |item| item[:name] == "Basket Temperature Goal" }
     mix_goal = series.find { |item| item[:name] == "Mix Temperature Goal" }
 
