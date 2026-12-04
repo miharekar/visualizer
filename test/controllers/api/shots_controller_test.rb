@@ -865,5 +865,57 @@ module Api
       application = Doorkeeper::Application.create!(name: "Test App", owner: user, redirect_uri: "urn:ietf:wg:oauth:2.0:oob")
       Doorkeeper::AccessToken.create!(application:, resource_owner_id: user.id, scopes:, expires_in: 1.week)
     end
+
+    def saved_shot_with_profile(**attributes)
+      shot = FactoryBot.create(:shot, user:, sha: SecureRandom.hex(20), **attributes)
+      FactoryBot.create(:shot_information, shot:, profile_fields: {"label" => "Foo"})
+      Shot.find(shot.id)
+    end
+
+    test "shot lists make no storage downloads and still link profiles" do
+      shot = saved_shot_with_profile
+      create(:shared_shot, shot:, user:)
+      Rails.cache.clear
+
+      downloads = count_shot_data_downloads do
+        get api_shots_url(full: 1), headers: auth_headers(user), as: :json
+        assert_response :success
+        assert_equal api_shot_profile_url(shot), response.parsed_body["data"].first["profile_url"]
+
+        get shared_api_shots_url, headers: auth_headers(user), as: :json
+        assert_response :success
+        assert_equal api_shot_profile_url(shot), response.parsed_body.first["profile_url"]
+      end
+
+      assert_equal 0, downloads
+    end
+
+    test "shared with_data downloads each shot once and at the same time" do
+      3.times { create(:shared_shot, shot: saved_shot_with_profile, user:) }
+      Rails.cache.clear
+
+      peak = peak_shot_data_downloads do
+        get shared_api_shots_url(with_data: 1), headers: auth_headers(user), as: :json
+        assert_response :success
+        assert_equal [[0, 1]], response.parsed_body.pluck("timeframe").uniq
+      end
+
+      assert_operator peak, :>, 1
+      Rails.cache.clear
+      assert_equal 3, count_shot_data_downloads { get shared_api_shots_url(with_data: 1), headers: auth_headers(user), as: :json }
+    end
+
+    test "show and profile come from R2 and not from the row" do
+      shot = saved_shot_with_profile
+      ShotInformation.where(shot_id: shot.id).update_all(data: nil, timeframe: nil, brewdata: nil, profile_fields: nil, extra: nil) # rubocop:disable Rails/SkipsModelValidations
+      Rails.cache.clear
+
+      get api_shot_url(shot), headers: auth_headers(user), as: :json
+      assert_equal [0, 1], response.parsed_body["timeframe"]
+
+      get api_shot_profile_url(shot, format: :json), headers: auth_headers(user)
+      assert_response :success
+      assert_equal "{\n  \"label\": \"Foo\"\n}", response.body
+    end
   end
 end

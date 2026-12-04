@@ -2,6 +2,7 @@ class Shot < ApplicationRecord
   prepend MemoWise
   include ShotPresenter
   include Airtablable
+  include RemoteData
   include Jsonable
   include DateParseable
   include SanitizedRichText
@@ -196,6 +197,7 @@ end
 #  grinder_model           :string
 #  grinder_setting         :string
 #  has_profile             :boolean          default(FALSE), not null
+#  information_version     :string
 #  metadata                :jsonb
 #  mouthfeel               :integer
 #  parser                  :string

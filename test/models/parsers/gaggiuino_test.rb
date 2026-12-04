@@ -27,7 +27,7 @@ module Parsers
 
     test "detects gaggiuino stage indices" do
       shot = new_shot("test/files/gaggiuino-1020.json")
-      chart = ShotChart.new(shot)
+      chart = ShotChart.new(with_shot_data(shot))
 
       assert_equal [98, 164], chart.parsed_shot.stage_indices
       assert_equal [{value: 15000.0}, {value: 25000.0}], chart.stages

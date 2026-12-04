@@ -80,7 +80,7 @@ class Shot
       attributes[:start_time] = start_time unless user&.hide_shot_times
       attributes[:user_name] = user.display_name if user&.public?
       attributes[:private_notes] = serialized_note(:private_notes, format: notes_format) if user && Current.user == user
-      attributes[:profile_url] = Rails.application.routes.url_helpers.api_shot_profile_url(self) if information&.has_profile?
+      attributes[:profile_url] = Rails.application.routes.url_helpers.api_shot_profile_url(self) if has_profile?
       attributes[:image_url] = image.url if image.attached?
 
       attributes.compact
@@ -91,16 +91,16 @@ class Shot
     end
 
     def add_brew_data(json)
-      if information&.chart_data?
-        json[:timeframe] = information&.timeframe
-        json[:data] = information&.data
+      if shot_data&.chart_data?
+        json[:timeframe] = shot_data&.timeframe
+        json[:data] = shot_data&.data
       else
         json[:brewdata] = brewdata_for_viewer
       end
     end
 
     def brewdata_for_viewer
-      brewdata = information&.brewdata
+      brewdata = shot_data&.brewdata
       shot_times_hidden? && brewdata ? brewdata_without_times(brewdata) : brewdata
     end
 
