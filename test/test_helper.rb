@@ -31,13 +31,13 @@ class ActiveSupport::TestCase
   def count_shot_data_downloads
     service = ShotData.remote_service
     original = service.method(:download)
-    downloads = Concurrent::AtomicFixnum.new
+    downloads = 0
     service.define_singleton_method(:download) do |*args, **options|
-      downloads.increment
+      downloads += 1
       original.call(*args, **options)
     end
     yield
-    downloads.value
+    downloads
   ensure
     service.singleton_class.remove_method(:download)
   end
@@ -45,13 +45,13 @@ class ActiveSupport::TestCase
   def count_shot_data_uploads
     service = ShotData.remote_service
     original = service.method(:upload)
-    uploads = Concurrent::AtomicFixnum.new
+    uploads = 0
     service.define_singleton_method(:upload) do |*args, **options|
-      uploads.increment
+      uploads += 1
       original.call(*args, **options)
     end
     yield
-    uploads.value
+    uploads
   ensure
     service.singleton_class.remove_method(:upload)
   end
