@@ -91,7 +91,8 @@ bundle exec kamal accessory details hotcell  # expect "(healthy)" on hvapp and h
 ### Data and storage
 
 - ActiveRecord primary DB is Postgres.
-- ActiveStorage uses local disk in development/test; S3 buckets configured in `config/storage.yml` for production.
+- ActiveStorage uses disk in test (`test`, `tmp/storage`), the `local_r2` S3 service (bucket `visualizer-development`) in development, and the `r2` S3 service (bucket `visualizer`) in production; all in `config/storage.yml`.
+- Shot data lives in the service named by `config.x.shot_data_service`: `shot_data_test` (disk, `tmp/shot_data`), `shot_data_development` (bucket `visualizer-shot-data-development`), `shot_data_production` (bucket `visualizer-shot-data`).
 - Image variants are processed in a Hot Cell sidecar (`hotcell/`, Kamal accessory `hotcell`), never in the app; the app has no libvips. Updating, rebuilding, and rebooting it: see Hot Cell under Development Commands.
 - Solid Cache backs Rails caching; AppSignal handles monitoring/tracing.
 - All tables use UUID primary keys (see `db/schema.rb`).
@@ -108,9 +109,10 @@ bundle exec kamal accessory details hotcell  # expect "(healthy)" on hvapp and h
 
 - `User` has password + optional WebAuthn passkeys, premium flags, time zone/skin preferences, and many `Session` records.
 - `Shot` is the core brew record with profile metadata, attachments, tags, and optional `ShotData` for charting.
-- `ShotData` is a plain Ruby object (data, timeframe, brewdata, profile_fields, extra, plus `ShotData::Profile`; `parser_name` detects Decent/Beanconqueror/Gaggiuino/GaggiMate/SEP CSV). R2 is the only store: one gzipped JSON object per shot at `shots/<shot_id>` in the private bucket (`config.x.shot_data_service`, `shot_data_*` in `config/storage.yml`).
-- `Shot#shot_data` downloads the object lazily, once per record, and is nil without a request when `shots.parser` is nil; there is no cache. Parsers assign `shot_data=` on create and on a re-upload of an existing shot (a Beanconqueror re-sync with `visualizerId`, or the same file again), and `Shots::Editing` changes a brewdata value in place and calls `shot_data_will_change!`. The next `Shot#save` uploads the object inside the save transaction (a failed upload rolls the save back), sets `shots.parser` and `shots.has_profile`, and, for a persisted shot, sets `updated_at`. R2 objects therefore change on create, re-upload and brewdata edit only, and every R2 write moves `updated_at`, which forces a `shots` UPDATE (so the row lock serializes concurrent writers) and shows up for API clients syncing on `updated_after`. Anything that only needs the parser or whether a profile exists reads the `shots` columns and must not call `shot_data`. Destroying a shot enqueues `ShotDataDeleteJob` after commit. Pages that load many shots with data (compare, `/api/shots/shared` with `with_data`) call `Shot.preload_shot_data`, which downloads the objects in parallel threads (no database access in them).
-- Brewdata edits from the edit form rewrite the R2 object: `ShotsController#update` runs `Shots::Editing#apply_brewdata_updates` and the save under `@shot.with_lock`, which reloads the shot so the data is downloaded fresh under the lock and an edit is never computed from data older than a committed re-upload. Only String values for keys of Hash groups that differ from the current value (compared with `to_s`) are written, so untouched values keep their types and an unchanged form uploads nothing; `parser` and unknown groups can't be edited.
+- `ShotData` is a plain object: data, timeframe, brewdata, profile_fields, extra, plus `ShotData::Profile`. `parser_name` detects the source. It is one gzipped JSON object per shot at `shots/<shot_id>` in R2, loaded lazily by `Shot#shot_data`, and nil without a request when `shots.parser` is nil.
+- Writes: parsers assign `shot_data=` on create or re-upload; brewdata edits change it in place and call `shot_data_will_change!` under `@shot.with_lock`. The next save uploads inside the save transaction (a failed upload rolls back), sets `parser`/`has_profile`, and bumps `updated_at` on persisted shots. Code that only needs the parser or profile flag reads the `shots` columns, never `shot_data`.
+- Deleting a shot enqueues `ShotDataDeleteJob` after commit. Pages with many shots use `Shot.preload_shot_data` (parallel downloads, no DB in threads).
+- Brewdata edits (`Shots::Editing#apply_brewdata_updates`) write only String values in Hash groups that differ from the current value (by `to_s`), so untouched values keep their types and an unchanged form uploads nothing; `parser` and unknown groups can't be edited.
 - `CoffeeBag` belongs to a `Roaster`; canonical roaster/bag records back autocomplete and community sharing.
 - Coffee bag freezer lifecycle uses `frozen_date` and `defrosted_date` naming consistently across model/controller/views/API. Freezer events are `freezer.put_in` and `freezer.take_out`.
 - `SharedShot` issues short codes for public shares and Beanconqueror deep links; `ShotTag`/`Tag` provide tagging.
@@ -167,7 +169,7 @@ Gotchas:
 
 - ActiveJob uses Solid Queue. Run with `bin/jobs`; recurring tasks live in `config/recurring.yml`.
 - Mission Control Jobs is mounted at `/jobs` for admins; PgHero at `/pghero`.
-- Jobs handle Airtable sync, image processing, dropdown population, premium notifications, and web push delivery.
+- Jobs handle Airtable sync, image processing, R2 shot data deletion, dropdown population, premium notifications, and web push delivery.
 
 ### Frontend stack
 
