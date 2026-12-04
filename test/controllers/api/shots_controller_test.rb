@@ -30,6 +30,19 @@ module Api
       assert_equal own_bag.id, shot.reload.coffee_bag_id
     end
 
+    test "show skips rich text queries for a shot without notes" do
+      shot = create(:shot, user:)
+      queries = []
+      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| queries << payload[:name] }
+
+      get api_shot_url(shot), headers: auth_headers(user), as: :json
+
+      assert_response :success
+      assert_not_includes queries, "ActionText::RichText Load"
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
+
     test "index returns correct data for authenticated user" do
       FactoryBot.create_list(:shot, 5, user:, public: true)
 

@@ -25,10 +25,14 @@ module SanitizedRichText
   end
 
   def rich_text_html(attribute)
+    return if self[attribute].blank?
+
     RichTextSanitizer.sanitize(public_send(attribute).body).presence
   end
 
   def rich_text_plain_text(attribute)
+    return if self[attribute].blank?
+
     public_send(attribute).body&.to_plain_text.presence
   end
 end
