@@ -694,7 +694,6 @@ class JournalsControllerTest < ActionDispatch::IntegrationTest
     assert_not shot.association(:rich_text_espresso_notes).loaded?
     assert_not shot.association(:tags).loaded?
     assert_not shot.association(:image_attachment).loaded?
-    assert_not shot.association(:information).loaded?
     assert_not shot.manual?
   end
 

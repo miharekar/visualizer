@@ -22,7 +22,7 @@ module Parsers
 
     test "extracts profile json when its last line has regex characters" do
       shot = Shot.from_file(@user, File.read("test/files/20210921T085910.shot").sub(%("version": "2"\n}), %("version": "2+"\n})))
-      assert_equal "2+", shot.information.profile_fields["json"]["version"]
+      assert_equal "2+", shot.shot_data.profile_fields["json"]["version"]
     end
 
     test "extracts fields from .shot file" do
@@ -32,14 +32,14 @@ module Parsers
       assert_not shot.public
       assert_equal "JoeD's Easy blooming slow ramp to 7 bar", shot.profile_title
       assert_equal "2021-09-21 06:59:10", shot.start_time.to_fs(:db)
-      assert_equal "Parsers::DecentTcl", shot.information.brewdata["parser"]
-      assert_equal 100, shot.information.timeframe.size
-      assert_equal "0.044", shot.information.timeframe.first
-      assert_equal "24.793", shot.information.timeframe.last
+      assert_equal "Parsers::DecentTcl", shot.shot_data.brewdata["parser"]
+      assert_equal 100, shot.shot_data.timeframe.size
+      assert_equal "0.044", shot.shot_data.timeframe.first
+      assert_equal "24.793", shot.shot_data.timeframe.last
       assert_in_delta(24.793, shot.duration)
-      assert_equal Parsers::DecentTcl::DATA_LABELS.sort, shot.information.data.keys.sort
-      assert_equal 101, shot.information.data["espresso_pressure"].size
-      assert_equal 17, shot.information.extra.keys.size
+      assert_equal Parsers::DecentTcl::DATA_LABELS.sort, shot.shot_data.data.keys.sort
+      assert_equal 101, shot.shot_data.data["espresso_pressure"].size
+      assert_equal 17, shot.shot_data.extra.keys.size
       assert_equal "38.8", shot.drink_weight
       assert_equal "EK43 with SSP HU", shot.grinder_model
       assert_equal "2.1", shot.grinder_setting
@@ -52,16 +52,16 @@ module Parsers
       assert_equal 70, shot.espresso_enjoyment
       assert_equal "Neat.", shot.espresso_notes.to_plain_text
       assert_equal "With BPlus", shot.bean_notes.to_plain_text
-      assert_equal "Miha Rekar", shot.information.extra["my_name"]
+      assert_equal "Miha Rekar", shot.shot_data.extra["my_name"]
       assert_equal "Miha Rekar", shot.barista
-      assert_equal "MimojaCafe", shot.information.extra["skin"]
-      assert_equal "1234", shot.information.extra["sn"]
-      # FileUtils.cp(shot.information.tcl_profile, "#{path}.tcl")
-      assert_equal File.read("#{path}.tcl"), shot.information.tcl_profile
-      # File.write("#{path}.json", shot.information.json_profile)
-      assert_equal File.read("#{path}.json"), shot.information.json_profile
-      # File.write("#{path}.csv", shot.information.csv_profile)
-      assert_equal File.read("#{path}.csv"), shot.information.csv_profile
+      assert_equal "MimojaCafe", shot.shot_data.extra["skin"]
+      assert_equal "1234", shot.shot_data.extra["sn"]
+      # FileUtils.cp(shot.shot_data.tcl_profile, "#{path}.tcl")
+      assert_equal File.read("#{path}.tcl"), shot.shot_data.tcl_profile
+      # File.write("#{path}.json", shot.shot_data.json_profile)
+      assert_equal File.read("#{path}.json"), shot.shot_data.json_profile
+      # File.write("#{path}.csv", shot.shot_data.csv_profile)
+      assert_equal File.read("#{path}.csv"), shot.shot_data.csv_profile
     end
 
     test "it creates a roaster and a coffee bag when user has coffee management enabled" do
@@ -106,24 +106,24 @@ module Parsers
       path = "test/files/dsx_weight"
       shot = new_shot("#{path}.shot")
       assert_in_delta(18.0, shot.bean_weight.to_f)
-      assert_equal File.read("#{path}.tcl"), shot.information.tcl_profile
-      assert_equal File.read("#{path}.json"), shot.information.json_profile
+      assert_equal File.read("#{path}.tcl"), shot.shot_data.tcl_profile
+      assert_equal File.read("#{path}.json"), shot.shot_data.json_profile
     end
 
     test "handles invalid machine string" do
       path = "test/files/invalid_machine"
       shot = new_shot("#{path}.shot")
       assert_equal "Cremina lever machine", shot.profile_title
-      assert_equal File.read("#{path}.tcl"), shot.information.tcl_profile
-      assert_equal File.read("#{path}.json"), shot.information.json_profile
+      assert_equal File.read("#{path}.tcl"), shot.shot_data.tcl_profile
+      assert_equal File.read("#{path}.json"), shot.shot_data.json_profile
     end
 
     test "handles brackets in advanced steps" do
       path = "test/files/brackets"
       shot = new_shot("#{path}.shot")
       assert_equal "Visualizer/manual 82", shot.profile_title
-      assert_equal File.read("#{path}.tcl"), shot.information.tcl_profile
-      assert_equal File.read("#{path}.json"), shot.information.json_profile
+      assert_equal File.read("#{path}.tcl"), shot.shot_data.tcl_profile
+      assert_equal File.read("#{path}.json"), shot.shot_data.json_profile
     end
 
     def parse_tcl(string)

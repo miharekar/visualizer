@@ -3,11 +3,8 @@ require "test_helper"
 class TrendingProfilesJobTest < ActiveJob::TestCase
   test "writes trending stats to cache" do
     recent_time = 3.hours.ago
-    public_shot = create(:shot, public: true, profile_title: "Sweet Bloom", start_time: recent_time, espresso_enjoyment: 84, bean_weight: 18, drink_weight: 54)
-    create(:shot_information, shot: public_shot, brewdata: {"parser" => "Parsers::Beanconqueror"})
-
-    private_shot = create(:shot, public: false, profile_title: "Private Flow", start_time: recent_time)
-    create(:shot_information, shot: private_shot, brewdata: {"parser" => "Parsers::Gaggiuino"})
+    create(:shot, :with_information, public: true, profile_title: "Sweet Bloom", start_time: recent_time, espresso_enjoyment: 84, bean_weight: 18, drink_weight: 54, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Beanconqueror"}))
+    create(:shot, :with_information, public: false, profile_title: "Private Flow", start_time: recent_time, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino"}))
 
     TrendingProfilesJob.perform_now
 
@@ -20,12 +17,23 @@ class TrendingProfilesJobTest < ActiveJob::TestCase
 
   test "parsers only count shots that have information" do
     recent_time = 3.hours.ago
-    gaggiuino = create(:shot, public: true, start_time: recent_time)
-    create(:shot_information, shot: gaggiuino, brewdata: {"parser" => "Parsers::Gaggiuino"})
+    create(:shot, :with_information, public: true, start_time: recent_time, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino"}))
     create(:shot, public: true, start_time: recent_time)
 
     TrendingProfilesJob.perform_now
 
     assert_equal [{name: "Gaggiuino", count: 1}], Rails.cache.read("community/trending/24h")[:parsers]
+  end
+
+  test "groups parsers by the shots parser column without reading shot data" do
+    recent_time = 3.hours.ago
+    create_list(:shot, 2, public: true, start_time: recent_time, parser: "Parsers::Gaggiuino")
+    create(:shot, public: true, start_time: recent_time, parser: "Parsers::DecentTcl")
+    create(:shot, public: true, start_time: recent_time)
+    create(:shot, public: false, start_time: recent_time, parser: "Parsers::SepCsv")
+
+    TrendingProfilesJob.perform_now
+
+    assert_equal [{name: "Gaggiuino", count: 2}, {name: "Decent TCL", count: 1}], Rails.cache.read("community/trending/24h")[:parsers]
   end
 end

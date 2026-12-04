@@ -12,7 +12,7 @@ FactoryBot.define do
 
     trait :with_information do
       sha { SecureRandom.hex(20) }
-      information factory: :shot_information
+      shot_data { ShotData.new(data: {"espresso_weight" => [0, 1]}, timeframe: [0, 1]) }
     end
   end
 end

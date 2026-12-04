@@ -29,7 +29,7 @@ class ActiveSupport::TestCase
   end
 
   def count_shot_data_downloads
-    service = ShotInformation.remote_service
+    service = ShotData.remote_service
     original = service.method(:download)
     downloads = Concurrent::AtomicFixnum.new
     service.define_singleton_method(:download) do |*args, **options|
@@ -42,8 +42,22 @@ class ActiveSupport::TestCase
     service.singleton_class.remove_method(:download)
   end
 
+  def count_shot_data_uploads
+    service = ShotData.remote_service
+    original = service.method(:upload)
+    uploads = Concurrent::AtomicFixnum.new
+    service.define_singleton_method(:upload) do |*args, **options|
+      uploads.increment
+      original.call(*args, **options)
+    end
+    yield
+    uploads.value
+  ensure
+    service.singleton_class.remove_method(:upload)
+  end
+
   def peak_shot_data_downloads
-    service = ShotInformation.remote_service
+    service = ShotData.remote_service
     original = service.method(:download)
     active = Concurrent::AtomicFixnum.new
     peak = Concurrent::AtomicFixnum.new
@@ -59,11 +73,6 @@ class ActiveSupport::TestCase
     peak.value
   ensure
     service.singleton_class.remove_method(:download)
-  end
-
-  def with_shot_data(shot)
-    shot.load_shot_data(shot.information.remote_body) if shot.information
-    shot
   end
 
   def capture_appsignal_messages

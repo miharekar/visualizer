@@ -1,9 +1,9 @@
 require "test_helper"
 
-class ShotInformation
+class ShotData
   class ProfileTest < ActiveSupport::TestCase
     test "braces profile values containing whitespace" do
-      information = ShotInformation.new(profile_fields: {
+      information = ShotData.new(profile_fields: {
         "advanced_shot" => "{}",
         "profile_notes" => "Notes",
         "profile_title" => "D-Flow / Q",
@@ -15,7 +15,7 @@ class ShotInformation
     end
 
     test "escapes profile values that cannot be braced" do
-      information = ShotInformation.new(profile_fields: {
+      information = ShotData.new(profile_fields: {
         "advanced_shot" => "{}",
         "profile_notes" => "smile :}",
         "profile_title" => "Foo \\",
@@ -29,7 +29,7 @@ class ShotInformation
     end
 
     test "braces or escapes whitespace-free values starting with a quote or brace" do
-      information = ShotInformation.new(profile_fields: {"advanced_shot" => "{a}b", "profile_notes" => "Notes", "profile_title" => "\"foo", "settings_profile_type" => "{a"})
+      information = ShotData.new(profile_fields: {"advanced_shot" => "{a}b", "profile_notes" => "Notes", "profile_title" => "\"foo", "settings_profile_type" => "{a"})
 
       lines = information.tcl_profile.lines
       assert_includes lines, "advanced_shot {{a}b}\n"
@@ -38,7 +38,7 @@ class ShotInformation
     end
 
     test "braces whitespace-free values containing a backslash" do
-      information = ShotInformation.new(profile_fields: {"advanced_shot" => "{}", "profile_notes" => "Notes", "profile_title" => "a\\x;", "settings_profile_type" => "\\}"})
+      information = ShotData.new(profile_fields: {"advanced_shot" => "{}", "profile_notes" => "Notes", "profile_title" => "a\\x;", "settings_profile_type" => "\\}"})
 
       lines = information.tcl_profile.lines
       assert_includes lines, "profile_title {a\\x;}\n"
@@ -51,7 +51,7 @@ class ShotInformation
     end
 
     test "exports numeric profile values" do
-      information = ShotInformation.new(profile_fields: {"advanced_shot" => "{}", "profile_notes" => "Notes", "espresso_temperature" => 92, "espresso_temperature_0" => 88.5})
+      information = ShotData.new(profile_fields: {"advanced_shot" => "{}", "profile_notes" => "Notes", "espresso_temperature" => 92, "espresso_temperature_0" => 88.5})
 
       lines = information.tcl_profile.lines
       assert_includes lines, "espresso_temperature 92\n"
@@ -59,13 +59,13 @@ class ShotInformation
     end
 
     test "keeps braces around balanced values with escaped braces" do
-      information = ShotInformation.new(profile_fields: {"advanced_shot" => "{}", "profile_notes" => "Notes", "profile_title" => "a\\{b c"})
+      information = ShotData.new(profile_fields: {"advanced_shot" => "{}", "profile_notes" => "Notes", "profile_title" => "a\\{b c"})
 
       assert_includes information.tcl_profile.lines, "profile_title {a\\{b c}"
     end
 
     test "escaped profile round trips through the parser" do
-      information = ShotInformation.new(profile_fields: {"advanced_shot" => "{}", "profile_notes" => "smile :}", "profile_title" => "Foo \\"})
+      information = ShotData.new(profile_fields: {"advanced_shot" => "{}", "profile_notes" => "smile :}", "profile_title" => "Foo \\"})
 
       body = information.tcl_profile.lines.map { "\t#{it}" }.join
       parser = Parsers::DecentTcl.new("settings {\n#{body}\n}\n").tap(&:parse)
@@ -99,7 +99,7 @@ class ShotInformation
 
       blank_legacy = Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("advanced_shot" => "", "json" => DECENT_JSON_PROFILE)
       [blank_legacy, {"json" => DECENT_JSON_PROFILE}].each do |profile_fields|
-        assert_equal "settings_2c", ShotInformation.new(profile_fields:).tcl_profile_fields["settings_profile_type"]
+        assert_equal "settings_2c", ShotData.new(profile_fields:).tcl_profile_fields["settings_profile_type"]
       end
     end
 
@@ -123,7 +123,7 @@ class ShotInformation
       json = DECENT_JSON_PROFILE.deep_dup.merge("target_volume_count_start" => "", "lang" => "")
       json["steps"][1]["seconds"] = ""
       json["steps"][0].merge!("pump_mode" => "pressure", "reserved" => "")
-      information = ShotInformation.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => json))
+      information = ShotData.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => json))
 
       assert_equal 0, information.tcl_profile_fields["final_desired_shot_volume_advanced_count_start"]
       assert_equal "en", information.tcl_profile_fields["profile_language"]
@@ -143,7 +143,7 @@ class ShotInformation
 
     test "stored legacy fields win over a json profile with steps" do
       fields = Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => DECENT_JSON_PROFILE, "advanced_shot" => "{}", "profile_notes" => "Notes", "profile_title" => "Legacy")
-      information = ShotInformation.new(profile_fields: fields)
+      information = ShotData.new(profile_fields: fields)
 
       assert_includes information.tcl_profile.lines, "profile_title Legacy\n"
       assert_includes information.tcl_profile.lines, "advanced_shot {{}}\n"
@@ -151,7 +151,7 @@ class ShotInformation
 
     test "ignores json profiles without usable steps" do
       [{"steps" => []}, {"steps" => ["a"]}, "junk", nil].each do |json|
-        information = ShotInformation.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => json))
+        information = ShotData.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => json))
         assert_nil information.tcl_profile_fields
         assert_not information.has_profile?
       end
@@ -161,22 +161,22 @@ class ShotInformation
       legacy = {"advanced_shot" => "{}", "profile_notes" => "Notes", "profile_title" => "Legacy"}
 
       [nil, "junk", ["junk"]].each do |json|
-        information = ShotInformation.new(profile_fields: legacy.merge("json" => json))
+        information = ShotData.new(profile_fields: legacy.merge("json" => json))
         assert_equal legacy, JSON.parse(information.json_profile)
       end
     end
 
     test "has_profile? is true for profile hashes stored directly" do
-      assert ShotInformation.new(profile_fields: {"label" => "Foo"}).has_profile?
-      assert ShotInformation.new(profile_fields: {"name" => "Adaptive v1", "stages" => []}).has_profile?
+      assert ShotData.new(profile_fields: {"label" => "Foo"}).has_profile?
+      assert ShotData.new(profile_fields: {"name" => "Adaptive v1", "stages" => []}).has_profile?
       assert json_only_information.has_profile?
-      assert_not ShotInformation.new(profile_fields: {}).has_profile?
+      assert_not ShotData.new(profile_fields: {}).has_profile?
     end
 
     private
 
     def json_only_information
-      ShotInformation.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => DECENT_JSON_PROFILE))
+      ShotData.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => DECENT_JSON_PROFILE))
     end
 
     def converted_steps

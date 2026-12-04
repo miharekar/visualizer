@@ -22,7 +22,7 @@ module Parsers
       assert_equal "Kinu M47", shot.grinder_model
       assert_equal "4", shot.grinder_setting
       assert_equal "1200", shot.drink_weight
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
     end
 
     test "extracts real beanconqueror file" do
@@ -40,7 +40,7 @@ module Parsers
       assert_in_delta(35.047, shot.duration)
       assert_equal "3", shot.drink_tds
       assert_equal "4", shot.drink_ey
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
     end
 
     test "it creates a roaster and a coffee bag with details when user has coffee management enabled" do
@@ -71,7 +71,7 @@ module Parsers
       user = create(:user)
       shot = new_shot("test/files/beanconqueror_real.json", user:)
       assert shot.valid?
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
       shot.save
 
       assert_equal "Chemex", shot.profile_title
@@ -79,20 +79,20 @@ module Parsers
       assert_equal "4", shot.grinder_setting
       assert_equal "75", shot.bean_weight
 
-      assert_equal "Kinu M47", shot.information.extra["grinder_model"]
-      assert_equal "4", shot.information.extra["grinder_setting"]
-      assert_equal 75, shot.information.extra["bean_weight"]
+      assert_equal "Kinu M47", shot.shot_data.extra["grinder_model"]
+      assert_equal "4", shot.shot_data.extra["grinder_setting"]
+      assert_equal 75, shot.shot_data.extra["bean_weight"]
 
-      assert_equal "Chemex", shot.information.brewdata["preparation"]["name"]
-      assert_equal "Kinu M47", shot.information.brewdata["mill"]["name"]
-      assert_equal "4", shot.information.brewdata["brew"]["grind_size"]
-      assert_equal 75, shot.information.brewdata["brew"]["grind_weight"]
+      assert_equal "Chemex", shot.shot_data.brewdata["preparation"]["name"]
+      assert_equal "Kinu M47", shot.shot_data.brewdata["mill"]["name"]
+      assert_equal "4", shot.shot_data.brewdata["brew"]["grind_size"]
+      assert_equal 75, shot.shot_data.brewdata["brew"]["grind_weight"]
 
       updated = JSON.parse(File.read("test/files/beanconqueror_real_with_id.json"))
       updated["visualizerId"] = shot.id
       shot = Shot.from_file(user, JSON.generate(updated))
       assert shot.valid?
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
       shot.save
 
       shot = Shot.find(shot.id)
@@ -102,21 +102,21 @@ module Parsers
       assert_equal "3.2", shot.grinder_setting
       assert_equal "78", shot.bean_weight
 
-      assert_equal "Kinu 47", shot.information.extra["grinder_model"]
-      assert_equal "3.2", shot.information.extra["grinder_setting"]
-      assert_equal 78, shot.information.extra["bean_weight"]
+      assert_equal "Kinu 47", shot.shot_data.extra["grinder_model"]
+      assert_equal "3.2", shot.shot_data.extra["grinder_setting"]
+      assert_equal 78, shot.shot_data.extra["bean_weight"]
 
-      assert_equal "V60", shot.information.brewdata["preparation"]["name"]
-      assert_equal "Kinu 47", shot.information.brewdata["mill"]["name"]
-      assert_equal "3.2", shot.information.brewdata["brew"]["grind_size"]
-      assert_equal 78, shot.information.brewdata["brew"]["grind_weight"]
+      assert_equal "V60", shot.shot_data.brewdata["preparation"]["name"]
+      assert_equal "Kinu 47", shot.shot_data.brewdata["mill"]["name"]
+      assert_equal "3.2", shot.shot_data.brewdata["brew"]["grind_size"]
+      assert_equal 78, shot.shot_data.brewdata["brew"]["grind_weight"]
     end
 
     test "extracts real beanconqueror file with id to a new shot when existing belongs to a different user" do
       create(:shot, id: "00000244-0bad-4ddd-ac8f-fe7b29e10313", user: create(:user))
       shot = new_shot("test/files/beanconqueror_real_with_id.json", user: create(:user))
       assert shot.valid?
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
       shot.save
       assert_not_equal "00000244-0bad-4ddd-ac8f-fe7b29e10313", shot.id
     end
@@ -124,7 +124,7 @@ module Parsers
     test "extracts real beanconqueror file with id to a new shot when existing shot doesn't exist" do
       shot = new_shot("test/files/beanconqueror_real_with_id.json", user: create(:user))
       assert shot.valid?
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
       shot.save
       assert_not_equal "00000244-0bad-4ddd-ac8f-fe7b29e10313", shot.id
     end
@@ -134,7 +134,7 @@ module Parsers
       create(:shot, id: "2a8479ed-6487-446e-b16b-de1c137e0cc0", user:, bean_brand: "test")
       shot = new_shot("test/files/beanconqueror_real_with_id_standard.json", user:)
       assert shot.valid?
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
       shot.save
       assert_equal "2a8479ed-6487-446e-b16b-de1c137e0cc0", shot.id
       assert_equal "onoma new", shot.bean_brand
@@ -144,7 +144,7 @@ module Parsers
       create(:shot, id: "2a8479ed-6487-446e-b16b-de1c137e0cc0", user: create(:user))
       shot = new_shot("test/files/beanconqueror_real_with_id_standard.json", user: create(:user))
       assert shot.valid?
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
       shot.save
       assert_not_equal "2a8479ed-6487-446e-b16b-de1c137e0cc0", shot.id
     end
@@ -152,7 +152,7 @@ module Parsers
     test "extracts real beanconqueror file with standard id to a new shot when existing shot doesn't exist" do
       shot = new_shot("test/files/beanconqueror_real_with_id_standard.json", user: create(:user))
       assert shot.valid?
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
       shot.save
       assert_not_equal "2a8479ed-6487-446e-b16b-de1c137e0cc0", shot.id
     end
@@ -160,7 +160,7 @@ module Parsers
     test "extracts real beanconqueror file to a new shot when no id" do
       shot = new_shot("test/files/beanconqueror_real.json", user: create(:user))
       assert shot.valid?
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
       shot.save
       assert_not_equal "00000244-0bad-4ddd-ac8f-fe7b29e10313", shot.id
     end
@@ -178,9 +178,9 @@ module Parsers
       assert_equal "4", shot.grinder_setting
       assert_equal "1200", shot.drink_weight
       assert_in_delta(174.244, shot.duration)
-      assert_equal %w[pressureFlow realtimeFlow waterFlow weight], shot.information.brewdata["brewFlow"].keys.sort
-      assert_equal 1748, shot.information.brewdata["brewFlow"]["realtimeFlow"].size
-      assert_equal 10, shot.information.extra.keys.size
+      assert_equal %w[pressureFlow realtimeFlow waterFlow weight], shot.shot_data.brewdata["brewFlow"].keys.sort
+      assert_equal 1748, shot.shot_data.brewdata["brewFlow"]["realtimeFlow"].size
+      assert_equal 10, shot.shot_data.extra.keys.size
     end
 
     test "extracts long beanconqueror file with missing values" do
@@ -190,9 +190,9 @@ module Parsers
       assert_equal "Leaderboard 03", shot.bean_type
       assert_equal "15", shot.bean_weight
       assert_in_delta(147.542, shot.duration)
-      assert_equal %w[pressureFlow realtimeFlow temperatureFlow waterFlow weight], shot.information.brewdata["brewFlow"].keys.sort
-      assert_equal 1366, shot.information.brewdata["brewFlow"]["realtimeFlow"].size
-      assert_equal 10, shot.information.extra.keys.size
+      assert_equal %w[pressureFlow realtimeFlow temperatureFlow waterFlow weight], shot.shot_data.brewdata["brewFlow"].keys.sort
+      assert_equal 1366, shot.shot_data.brewdata["brewFlow"]["realtimeFlow"].size
+      assert_equal 10, shot.shot_data.extra.keys.size
     end
 
     test "extracts correct weight from beanconqueror file" do
@@ -203,18 +203,18 @@ module Parsers
       assert_equal "16.2", shot.bean_weight
       assert_equal "249", shot.drink_weight
       assert_in_delta(163.198, shot.duration)
-      assert_equal %w[pressureFlow realtimeFlow temperatureFlow waterFlow weight], shot.information.brewdata["brewFlow"].keys.sort
-      assert_equal 1117, shot.information.brewdata["brewFlow"]["realtimeFlow"].size
-      assert_equal 10, shot.information.extra.keys.size
+      assert_equal %w[pressureFlow realtimeFlow temperatureFlow waterFlow weight], shot.shot_data.brewdata["brewFlow"].keys.sort
+      assert_equal 1117, shot.shot_data.brewdata["brewFlow"]["realtimeFlow"].size
+      assert_equal 10, shot.shot_data.extra.keys.size
     end
 
     test "extracts temperature from Beanconqueror" do
       shot = new_shot("test/files/beanconqueror_temperature.json")
       assert shot.valid?
       assert_in_delta(17.201, shot.duration)
-      assert_equal %w[pressureFlow realtimeFlow temperatureFlow waterFlow weight], shot.information.brewdata["brewFlow"].keys.sort
-      assert_equal 16, shot.information.brewdata["brewFlow"]["temperatureFlow"].size
-      assert_equal 10, shot.information.extra.keys.size
+      assert_equal %w[pressureFlow realtimeFlow temperatureFlow waterFlow weight], shot.shot_data.brewdata["brewFlow"].keys.sort
+      assert_equal 16, shot.shot_data.brewdata["brewFlow"]["temperatureFlow"].size
+      assert_equal 10, shot.shot_data.extra.keys.size
     end
 
     test "extracts water dispensed from Beanconqueror" do
@@ -226,10 +226,10 @@ module Parsers
       assert_equal "20", shot.bean_weight
       assert_equal "40.2", shot.drink_weight
       assert_in_delta(24.209, shot.duration)
-      assert_equal %w[brewbyweight customAxes customMetrics pressureFlow realtimeFlow realtimeFlowSecond temperatureFlow waterDispensed waterDispensedFlowSecond waterFlow weight weightSecond], shot.information.brewdata["brewFlow"].keys.sort
-      assert_equal 241, shot.information.brewdata["brewFlow"]["waterDispensed"].size
-      assert_equal 241, shot.information.brewdata["brewFlow"]["waterDispensedFlowSecond"].size
-      assert_equal "Parsers::Beanconqueror", shot.information.brewdata["parser"]
+      assert_equal %w[brewbyweight customAxes customMetrics pressureFlow realtimeFlow realtimeFlowSecond temperatureFlow waterDispensed waterDispensedFlowSecond waterFlow weight weightSecond], shot.shot_data.brewdata["brewFlow"].keys.sort
+      assert_equal 241, shot.shot_data.brewdata["brewFlow"]["waterDispensed"].size
+      assert_equal 241, shot.shot_data.brewdata["brewFlow"]["waterDispensedFlowSecond"].size
+      assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
     end
   end
 end

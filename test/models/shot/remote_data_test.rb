@@ -1,55 +1,122 @@
 require "test_helper"
 
 class Shot::RemoteDataTest < ActiveSupport::TestCase
-  def stored_shot(**information)
-    shot = create(:shot, sha: SecureRandom.hex(20))
-    create(:shot_information, shot:, **information)
-    Shot.find(shot.id)
+  def stored(shot)
+    JSON.parse(Zlib.gunzip(ShotData.download(shot.id)))
   end
 
-  def blank_row(shot)
-    ShotInformation.where(shot_id: shot.id).update_all(data: nil, timeframe: nil, brewdata: nil, profile_fields: nil, extra: nil) # rubocop:disable Rails/SkipsModelValidations
-  end
-
-  def cache_entry(shot)
-    Rails.cache.read(Shot.information_cache_key(shot.id), version: shot.reload.information_version)
-  end
-
-  def track_cache_threads
-    threads = Concurrent::Array.new
-    store = Rails.cache
-    %i[read read_multi write write_multi fetch fetch_multi delete].each do |method|
-      original = store.method(method)
-      store.define_singleton_method(method) do |*args, **options, &block|
-        threads << Thread.current
-        original.call(*args, **options, &block)
-      end
-    end
+  def stub_service(method, handler)
+    service = ShotData.remote_service
+    service.define_singleton_method(method, &handler)
     yield
-    threads
   ensure
-    %i[read read_multi write write_multi fetch fetch_multi delete].each { store.singleton_class.remove_method(it) }
+    service.singleton_class.remove_method(method)
   end
 
-  test "reads come from the R2 object and not from the row" do
-    shot = stored_shot(timeframe: [0, 1, 2], brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "v"}}, profile_fields: {"label" => "Foo"}, extra: {"e" => 1})
-    blank_row(shot)
-    Rails.cache.clear
-    shot = Shot.find(shot.id)
+  def db_threads
+    threads = Concurrent::Array.new
+    callback = ->(*, payload) { threads << Thread.current unless payload[:name] == "SCHEMA" }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+    threads
+  end
 
+  test "from_file uploads all five fields on create and sets the shot columns" do
+    shot = Shot.from_file(create(:user), File.read("test/files/20210921T085910.shot"))
     data = shot.shot_data
 
-    assert_equal [0, 1, 2], data.timeframe
-    assert_equal({"espresso_weight" => [0, 1]}, data.data)
-    assert_equal({"parser" => "Parsers::Gaggiuino", "g" => {"k" => "v"}}, data.brewdata)
-    assert_equal({"label" => "Foo"}, data.profile_fields)
-    assert_equal({"e" => 1}, data.extra)
-    assert_equal "gaggiuino", data.parser_name
-    assert_equal [0, 1, 2], shot.default_json(include_information: true)[:timeframe]
-    assert_equal "{\n  \"label\": \"Foo\"\n}", data.json_profile
+    shot.save!
+
+    assert_equal({"data" => data.data, "timeframe" => data.timeframe, "brewdata" => data.brewdata, "profile_fields" => data.profile_fields, "extra" => data.extra}, stored(shot))
+    assert_equal "Parsers::DecentTcl", shot.reload.parser
+    assert shot.has_profile
+    assert_equal data.timeframe, shot.shot_data.timeframe
+    assert_equal data.data, shot.shot_data.data
   end
 
-  test "information is nil without touching storage or the row when parser is nil" do
+  test "saving a shot writes nothing to shot_informations" do
+    count = -> { ActiveRecord::Base.connection.select_value("SELECT count(*) FROM shot_informations") }
+
+    assert_no_difference count do
+      user = create(:user)
+      content = File.read("test/files/beanconqueror_real.json")
+      Shot.from_file(user, content).save!
+      Shot.from_file(user, content.sub("\"Holm\"", "\"Again\"")).save!
+    end
+  end
+
+  test "information round trips nil fields" do
+    shot = create(:shot, shot_data: ShotData.new)
+
+    assert_equal({"data" => nil, "timeframe" => nil, "brewdata" => nil, "profile_fields" => nil, "extra" => nil}, stored(shot))
+    assert_equal "Parsers::DecentTcl", shot.reload.parser
+    assert_equal({}, shot.shot_data.brewdata)
+  end
+
+  test "parser comes from brewdata and has_profile reflects the profile" do
+    shot = create(:shot, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino"}, profile_fields: {"advanced_shot" => [], "profile_notes" => "n"}))
+
+    assert_equal "Parsers::Gaggiuino", shot.reload.parser
+    assert shot.has_profile
+  end
+
+  test "assigning new information uploads it and persists" do
+    shot = create(:shot, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "1"}}))
+    shot = Shot.find(shot.id)
+
+    shot.shot_data = ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "2"}})
+    shot.save!
+
+    assert_equal "2", stored(shot).dig("brewdata", "g", "k")
+    assert_equal "2", Shot.find(shot.id).shot_data.brewdata.dig("g", "k")
+  end
+
+  test "failed upload rolls back the save" do
+    shot = build(:shot, shot_data: ShotData.new)
+
+    stub_service(:upload, proc { |*, **| raise "boom" }) do
+      assert_raises(RuntimeError) { shot.save }
+    end
+
+    assert_not Shot.exists?(shot.id)
+    assert_equal 0, Shot.where(user: shot.user).count
+  end
+
+  test "failed upload on update rolls back the columns" do
+    shot = create(:shot, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino"}))
+    shot = Shot.find(shot.id)
+
+    shot.shot_data = ShotData.new(brewdata: {"parser" => "Parsers::Beanconqueror"})
+    stub_service(:upload, proc { |*, **| raise "boom" }) do
+      assert_raises(RuntimeError) { shot.save }
+    end
+
+    assert_equal "Parsers::Gaggiuino", Shot.find(shot.id).parser
+  end
+
+  test "unchanged save does not upload" do
+    shot = Shot.find(create(:shot, :with_information).id)
+    calls = 0
+
+    stub_service(:upload, proc { |*, **| calls += 1 }) do
+      shot.update!(profile_title: "Changed")
+      shot.shot_data
+      shot.save!
+    end
+
+    assert_equal 0, calls
+  end
+
+  test "a second save after a successful save does not upload again" do
+    shot = build(:shot, shot_data: ShotData.new)
+    shot.save!
+    calls = 0
+
+    stub_service(:upload, proc { |*, **| calls += 1 }) { shot.update!(profile_title: "Again") }
+
+    assert_equal 0, calls
+  end
+
+  test "information is nil without touching storage when parser is nil" do
     shot = create(:shot)
 
     downloads = count_shot_data_downloads { assert_nil Shot.find(shot.id).shot_data }
@@ -57,231 +124,107 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
     assert_equal 0, downloads
   end
 
-  test "a read after a write comes from the cache and a cold read downloads once" do
-    shot = stored_shot
+  test "information downloads once per record" do
+    shot = Shot.find(create(:shot, :with_information).id)
 
-    assert_equal 0, count_shot_data_downloads { assert_equal [0, 1], shot.shot_data.timeframe }
-
-    Rails.cache.clear
-    fresh = Shot.find(shot.id)
-    assert_equal 1, count_shot_data_downloads { 3.times { fresh.shot_data } }
-    assert_equal 0, count_shot_data_downloads { Shot.find(shot.id).shot_data }
-  end
-
-  test "creating a row sets a version without touching updated_at and caches the uploaded bytes under it" do
-    shot = create(:shot, updated_at: 1.day.ago)
-    updated_at = shot.reload.updated_at
-
-    create(:shot_information, shot:)
-
-    shot.reload
-    assert_not_nil shot.information_version
-    assert_equal updated_at, shot.updated_at
-    assert_equal ShotInformation.download_remote_body(shot.id), cache_entry(shot)
-  end
-
-  test "editing the row bumps the version, keeps updated_at and replaces the cache entry" do
-    shot = stored_shot(brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "old"}})
-    Shot.where(id: shot.id).update_all(updated_at: 1.day.ago) # rubocop:disable Rails/SkipsModelValidations
-    before = shot.reload
-    version = before.information_version
-    updated_at = before.updated_at
-    information = ShotInformation.find_by!(shot_id: shot.id)
-    information.brewdata["g"]["k"] = "new"
-
-    information.save!
-
-    after = Shot.find(shot.id)
-    assert_not_equal version, after.information_version
-    assert_not_nil after.information_version
-    assert_equal updated_at, after.updated_at
-    assert_equal ShotInformation.download_remote_body(shot.id), cache_entry(after)
-    assert_equal 0, count_shot_data_downloads { assert_equal "new", after.shot_data.brewdata.dig("g", "k") }
-  end
-
-  test "re-uploading a file writes the row and bumps the version" do
-    user = create(:user)
-    content = File.read("test/files/beanconqueror_real.json")
-    shot = Shot.from_file(user, content)
-    shot.save!
-    version = shot.reload.information_version
-
-    again = Shot.from_file(user, content.sub("\"Holm\"", "\"Reuploaded\""))
-    assert_equal shot.id, again.id
-    again.save!
-
-    after = Shot.find(shot.id)
-    assert_not_equal version, after.information_version
-    assert_equal "Reuploaded", ShotInformation.find_by!(shot_id: shot.id).brewdata.dig("bean", "name")
-    assert_equal 0, count_shot_data_downloads { assert_equal "Reuploaded", after.shot_data.brewdata.dig("bean", "name") }
-  end
-
-  test "creating a shot from a file writes the row, the object and the cache" do
-    shot = Shot.from_file(create(:user), File.read("test/files/20210921T085910.shot"))
-    shot.save!
-
-    row = ShotInformation.find_by!(shot_id: shot.id)
-    after = Shot.find(shot.id)
-
-    assert_equal row.timeframe, after.shot_data.timeframe
-    assert_equal row.profile_fields, after.shot_data.profile_fields
-    assert_equal row.remote_payload_json, JSON.parse(Zlib.gunzip(cache_entry(after)))
-  end
-
-  test "backfill finalize bumps the version without touching updated_at and caches the object" do
-    information = create(:shot_information)
-    Shot.where(id: information.shot_id).update_all(parser: nil, has_profile: false, information_version: nil, updated_at: 1.day.ago) # rubocop:disable Rails/SkipsModelValidations
-    ShotInformation.remote_service.delete("shots/#{information.shot_id}")
-    Rails.cache.clear
-    updated_at = information.shot.reload.updated_at
-
-    ShotInformation.backfill_now
-
-    shot = Shot.find(information.shot_id)
-    assert_not_nil shot.information_version
-    assert_equal updated_at, shot.updated_at
-    assert_equal ShotInformation.download_remote_body(shot.id), cache_entry(shot)
-  end
-
-  test "check fix bumps the version, caches the object and leaves ok shots alone" do
-    broken = create(:shot_information)
-    fine = create(:shot_information)
-    Shot.where(id: [broken.shot_id, fine.shot_id]).update_all(information_version: "old", updated_at: 1.day.ago) # rubocop:disable Rails/SkipsModelValidations
-    ShotInformation.remote_service.upload("shots/#{broken.shot_id}", StringIO.new(Zlib.gzip({"data" => {}}.to_json)))
-    Rails.cache.clear
-    updated_at = broken.shot.reload.updated_at
-
-    ShotDataCheckJob.perform_now
-
-    shot = Shot.find(broken.shot_id)
-    assert_not_equal "old", shot.information_version
-    assert_equal updated_at, shot.updated_at
-    assert_equal ShotInformation.download_remote_body(shot.id), cache_entry(shot)
-    assert_equal [0, 1], shot.shot_data.timeframe
-    assert_equal "old", Shot.find(fine.shot_id).information_version
-  end
-
-  test "a stale entry under the old version is not served after a write" do
-    shot = stored_shot(brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "old"}})
-    old_version = shot.information_version
-    old_body = ShotInformation.download_remote_body(shot.id)
-    information = ShotInformation.find_by!(shot_id: shot.id)
-    information.brewdata["g"]["k"] = "new"
-    information.save!
-    Rails.cache.write(Shot.information_cache_key(shot.id), old_body, version: old_version, compress: false)
-
-    assert_equal "new", Shot.find(shot.id).shot_data.brewdata.dig("g", "k")
-  end
-
-  test "a stale entry is not served for a backfilled shot whose version was nil" do
-    shot = stored_shot(brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "old"}})
-    Shot.where(id: shot.id).update_all(information_version: nil) # rubocop:disable Rails/SkipsModelValidations
-    old_body = ShotInformation.download_remote_body(shot.id)
-    Rails.cache.write(Shot.information_cache_key(shot.id), old_body, version: "0", compress: false)
-    assert_equal "old", Shot.find(shot.id).shot_data.brewdata.dig("g", "k")
-    information = ShotInformation.find_by!(shot_id: shot.id)
-    information.brewdata["g"]["k"] = "new"
-    information.save!
-    Rails.cache.write(Shot.information_cache_key(shot.id), old_body, version: "0", compress: false)
-
-    assert_equal "new", Shot.find(shot.id).shot_data.brewdata.dig("g", "k")
-  end
-
-  test "a late write of old bytes by a reader that loaded a nil-version shot is never served" do
-    shot = stored_shot(brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "old"}})
-    Shot.where(id: shot.id).update_all(information_version: nil) # rubocop:disable Rails/SkipsModelValidations
-    Rails.cache.clear
-    stale = Shot.find(shot.id)
-    old_body = ShotInformation.download_remote_body(shot.id)
-    information = ShotInformation.find_by!(shot_id: shot.id)
-    information.brewdata["g"]["k"] = "new"
-    information.save!
-    ShotInformation.define_singleton_method(:download_remote_body) { |_| old_body }
-    begin
-      Rails.cache.delete(Shot.information_cache_key(shot.id))
-      assert_equal "old", stale.shot_data.brewdata.dig("g", "k")
-    ensure
-      ShotInformation.singleton_class.remove_method(:download_remote_body)
-    end
-
-    assert_equal "new", Shot.find(shot.id).shot_data.brewdata.dig("g", "k")
-  end
-
-  test "preload skips cached shots, downloads the misses and caches them" do
-    cached = stored_shot
-    missing = stored_shot
-    Rails.cache.delete(Shot.information_cache_key(missing.id))
-    fresh_cached = Shot.find(cached.id)
-    fresh_missing = Shot.find(missing.id)
-
-    downloads = count_shot_data_downloads { Shot.preload_shot_data([fresh_cached, fresh_missing]) }
+    downloads = count_shot_data_downloads { 3.times { shot.shot_data } }
 
     assert_equal 1, downloads
-    assert_equal [0, 1], fresh_cached.shot_data.timeframe
-    assert_equal [0, 1], fresh_missing.shot_data.timeframe
-    assert_equal 0, count_shot_data_downloads { Shot.find(missing.id).shot_data }
+  end
+
+  test "missing object raises instead of falling back" do
+    shot = create(:shot, :with_information)
+    ShotData.delete(shot.id)
+
+    assert_raises(ActiveStorage::FileNotFoundError) { Shot.find(shot.id).shot_data }
+  end
+
+  test "destroying the shot enqueues the delete job which removes the object" do
+    shot = create(:shot, :with_information)
+    assert stored(shot)
+
+    assert_enqueued_with(job: ShotDataDeleteJob, args: [shot.id]) { shot.destroy! }
+    perform_enqueued_jobs only: ShotDataDeleteJob
+
+    assert_raises(ActiveStorage::FileNotFoundError) { ShotData.download(shot.id) }
+  end
+
+  test "a failing delete does not make destroy raise" do
+    shot = create(:shot, :with_information)
+
+    stub_service(:delete, proc { |*| raise "r2 down" }) do
+      assert_enqueued_with(job: ShotDataDeleteJob, args: [shot.id]) { shot.destroy! }
+    end
+    assert_not Shot.exists?(shot.id)
+  end
+
+  test "delete job is a no-op when the object is already gone" do
+    shot = create(:shot, :with_information)
+
+    2.times { ShotDataDeleteJob.perform_now(shot.id) }
+
+    assert_not ShotData.remote_service.exist?("shots/#{shot.id}")
+  end
+
+  test "with_information factory trait writes the object" do
+    shot = create(:shot, :with_information)
+
+    assert_equal [0, 1], stored(shot)["timeframe"]
+    assert_equal "Parsers::DecentTcl", shot.reload.parser
+  end
+
+  test "preload downloads concurrently and memoizes" do
+    shots = Array.new(3) { Shot.find(create(:shot, :with_information).id) } + [create(:shot)]
+
+    downloads = count_shot_data_downloads { Shot.preload_shot_data(shots) }
+    assert_equal 3, downloads
+
+    assert_equal 0, count_shot_data_downloads { shots.each(&:shot_data) }
   end
 
   test "preload downloads shots at the same time" do
-    shots = Array.new(3) { stored_shot }
-    Rails.cache.clear
-    shots = shots.map { Shot.find(it.id) }
+    shots = Array.new(3) { Shot.find(create(:shot, :with_information).id) }
 
     peak = peak_shot_data_downloads { Shot.preload_shot_data(shots) }
 
     assert_operator peak, :>, 1
   end
 
-  test "preload does not serve a stale entry under an old version" do
-    shot = stored_shot(brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "old"}})
-    old_version = shot.information_version
-    old_body = ShotInformation.download_remote_body(shot.id)
-    information = ShotInformation.find_by!(shot_id: shot.id)
-    information.brewdata["g"]["k"] = "new"
-    information.save!
-    Rails.cache.write(Shot.information_cache_key(shot.id), old_body, version: old_version, compress: false)
-    fresh = Shot.find(shot.id)
+  test "preload makes no database queries from its threads" do
+    shots = Array.new(3) { Shot.find(create(:shot, :with_information).id) }
+    queried = db_threads { Shot.preload_shot_data(shots) }
 
-    downloads = count_shot_data_downloads { Shot.preload_shot_data([fresh]) }
-
-    assert_equal 1, downloads
-    assert_equal "new", fresh.shot_data.brewdata.dig("g", "k")
-  end
-
-  test "preload only touches the cache from the main thread" do
-    shots = Array.new(3) { stored_shot }
-    Rails.cache.clear
-    shots = shots.map { Shot.find(it.id) }
-
-    threads = track_cache_threads { Shot.preload_shot_data(shots) }
-
-    assert_operator threads.size, :>, 0
-    assert_equal [Thread.current], threads.uniq
+    assert_equal [], queried.uniq - [Thread.current]
     shots.each { assert_equal [0, 1], it.shot_data.timeframe }
   end
 
-  test "the delete job removes the cache entry and the object" do
-    shot = stored_shot
-    assert Rails.cache.exist?(Shot.information_cache_key(shot.id))
+  test "reload drops the memoized data and the pending change" do
+    shot = Shot.find(create(:shot, :with_information).id)
+    shot.shot_data
+    shot.shot_data = ShotData.new(timeframe: [9, 9])
+    ShotData.new(shot:, timeframe: [5, 6], brewdata: {"parser" => "Parsers::DecentTcl"}).upload
+    calls = 0
 
-    ShotDataDeleteJob.perform_now(shot.id)
+    shot.reload
+    stub_service(:upload, proc { |*, **| calls += 1 }) { shot.save! }
 
-    assert_not Rails.cache.exist?(Shot.information_cache_key(shot.id))
-    assert_not ShotInformation.remote_service.exist?("shots/#{shot.id}")
+    assert_equal 0, calls
+    assert_equal [5, 6], shot.shot_data.timeframe
+  end
+
+  test "an out-of-range number is stored as null instead of failing the upload" do
+    content = File.read("test/files/beanconqueror_real.json").sub('"cost": 10', '"cost": 1e400')
+    shot = Shot.from_file(create(:user), content)
+    assert_equal Float::INFINITY, shot.shot_data.brewdata.dig("bean", "cost")
+
+    assert shot.save
+    assert_nil stored(shot).dig("brewdata", "bean", "cost")
+    assert_nil Shot.find(shot.id).shot_data.brewdata.dig("bean", "cost")
   end
 
   test "beanconqueror? reads the parser column" do
     assert build(:shot, parser: "Parsers::Beanconqueror").beanconqueror?
     assert_not build(:shot, parser: "Parsers::Gaggiuino").beanconqueror?
     assert_not build(:shot).beanconqueror?
-  end
-
-  test "reload drops the memoized data" do
-    shot = stored_shot
-    shot.shot_data
-    ShotInformation.upload_remote_body(shot.id, ShotInformation.new(shot:, timeframe: [5, 6], brewdata: {"parser" => "Parsers::DecentTcl"}).remote_body)
-    Rails.cache.clear
-
-    assert_equal [5, 6], shot.reload.shot_data.timeframe
   end
 end

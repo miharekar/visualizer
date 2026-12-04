@@ -85,7 +85,6 @@ module Parsers
         set_information(shot)
         set_coffee_bag(shot)
         shot.roast_date = shot.parsed_roast_date&.strftime(user.date_format_string)
-        shot.information.save if shot.information.persisted?
       elsif file.start_with?("advanced_shot")
         shot.errors.add(:base, :profile_file, message: "This is a profile file, not a shot file")
       elsif shot.errors.any? { it.type != :over_daily_limit }
@@ -121,13 +120,8 @@ module Parsers
     end
 
     def set_information(shot)
-      shot.information ||= shot.build_information
-      shot.information.data = data
-      shot.information.extra = extra
-      shot.information.timeframe = timeframe
-      shot.information.profile_fields = profile_fields
-      shot.information.brewdata = brewdata
-      shot.information.brewdata["parser"] = self.class.name
+      brewdata["parser"] = self.class.name
+      shot.shot_data = ShotData.new(data:, timeframe:, brewdata:, profile_fields:, extra:)
     end
 
     def set_coffee_bag(shot)
