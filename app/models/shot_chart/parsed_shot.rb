@@ -16,9 +16,9 @@ class ShotChart
       @timeframe = []
       @data = {}
 
-      if shot.information&.chart_data?
-        @timeframe = shot.information.timeframe || []
-        @data = shot.information.data || {}
+      if shot.shot_data&.chart_data?
+        @timeframe = shot.shot_data.timeframe || []
+        @data = shot.shot_data.data || {}
       else
         parse_brew_flow
       end
@@ -26,7 +26,7 @@ class ShotChart
     end
 
     memo_wise def fahrenheit?
-      shot.information.extra["enable_fahrenheit"].to_i == 1
+      shot.shot_data.extra["enable_fahrenheit"].to_i == 1
     end
 
     memo_wise def stage_indices
@@ -41,7 +41,7 @@ class ShotChart
     private
 
     def parse_brew_flow
-      brew_flow = shot.information&.brewdata.try(:[], "brewFlow")
+      brew_flow = shot.shot_data&.brewdata.try(:[], "brewFlow")
       return if brew_flow.blank?
 
       @timeframe = []

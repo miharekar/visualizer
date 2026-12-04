@@ -6,7 +6,7 @@ class ParsedShotTest < ActiveSupport::TestCase
     assert_equal 1, shot.information.timeframe.count
     assert shot.information.data.blank?
 
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert_equal 488, parsed_shot.timeframe.size
     assert_equal "0.0", parsed_shot.timeframe.first
     assert_equal "34.858", parsed_shot.timeframe.last
@@ -19,7 +19,7 @@ class ParsedShotTest < ActiveSupport::TestCase
     assert_equal 1, shot.information.timeframe.count
     assert shot.information.data.blank?
 
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert_equal 1748, parsed_shot.timeframe.size
     assert_equal "0.0", parsed_shot.timeframe.first
     assert_equal "174.244", parsed_shot.timeframe.last
@@ -33,7 +33,7 @@ class ParsedShotTest < ActiveSupport::TestCase
     assert_equal 1, shot.information.timeframe.count
     assert shot.information.data.blank?
 
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert_equal 1366, parsed_shot.timeframe.size
     assert_equal "0.0", parsed_shot.timeframe.first
     assert_equal "147.542", parsed_shot.timeframe.last
@@ -47,7 +47,7 @@ class ParsedShotTest < ActiveSupport::TestCase
     assert_equal 1, shot.information.timeframe.count
     assert shot.information.data.blank?
 
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert_equal 1117, parsed_shot.timeframe.size
     assert_equal "0.0", parsed_shot.timeframe.first
     assert_equal "163.198", parsed_shot.timeframe.last
@@ -61,7 +61,7 @@ class ParsedShotTest < ActiveSupport::TestCase
     assert_equal 1, shot.information.timeframe.count
     assert shot.information.data.blank?
 
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert_equal 147, parsed_shot.timeframe.size
     assert_equal "0.0", parsed_shot.timeframe.first
     assert_equal "17.198", parsed_shot.timeframe.last
@@ -74,7 +74,7 @@ class ParsedShotTest < ActiveSupport::TestCase
     assert_equal 1, shot.information.timeframe.count
     assert shot.information.data.blank?
 
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert_equal 241, parsed_shot.timeframe.size
     assert_equal "0.0", parsed_shot.timeframe.first
     assert_equal "24.209", parsed_shot.timeframe.last
@@ -91,30 +91,30 @@ class ParsedShotTest < ActiveSupport::TestCase
     end
 
     shot = Shot.from_file(build_stubbed(:user), JSON.generate(payload))
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
 
     assert_in_delta(3.2, parsed_shot.data["espresso_flow"][42])
   end
 
   test "fahrenheit? should return true only if extra enable_fahrenheit is 1" do
     shot = build_stubbed(:shot, :with_information, information: build_stubbed(:shot_information, extra: {enable_fahrenheit: 1}))
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert parsed_shot.fahrenheit?
 
     shot = build_stubbed(:shot, :with_information, information: build_stubbed(:shot_information, extra: {enable_fahrenheit: "1"}))
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert parsed_shot.fahrenheit?
 
     shot = build_stubbed(:shot, :with_information, information: build_stubbed(:shot_information, extra: {enable_fahrenheit: 0}))
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert_not parsed_shot.fahrenheit?
 
     shot = build_stubbed(:shot, :with_information, information: build_stubbed(:shot_information, extra: {enable_fahrenheit: "0"}))
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert_not parsed_shot.fahrenheit?
 
     shot = build_stubbed(:shot, :with_information)
-    parsed_shot = ShotChart::ParsedShot.new(shot)
+    parsed_shot = ShotChart::ParsedShot.new(with_shot_data(shot))
     assert_not parsed_shot.fahrenheit?
   end
 
@@ -125,7 +125,7 @@ class ParsedShotTest < ActiveSupport::TestCase
 
     assert_nothing_raised do
       Timeout.timeout(5) do
-        ShotChart::ParsedShot.new(shot).stage_indices
+        ShotChart::ParsedShot.new(with_shot_data(shot)).stage_indices
       end
     end
   end
@@ -137,7 +137,7 @@ class ParsedShotTest < ActiveSupport::TestCase
     shot = build_stubbed(:shot, duration: 0, information:)
 
     Timeout.timeout(5) do
-      assert_equal 833, ShotChart::ParsedShot.new(shot).stage_indices.size
+      assert_equal 833, ShotChart::ParsedShot.new(with_shot_data(shot)).stage_indices.size
     end
   end
 
@@ -151,6 +151,6 @@ class ParsedShotTest < ActiveSupport::TestCase
     information = build_stubbed(:shot_information, data:, timeframe:, brewdata: {}, extra: {}, profile_fields: {})
     shot = build_stubbed(:shot, duration: 10, information:)
 
-    assert_nil ShotChart::ParsedShot.new(shot).stage_indices
+    assert_nil ShotChart::ParsedShot.new(with_shot_data(shot)).stage_indices
   end
 end

@@ -28,6 +28,44 @@ class ActiveSupport::TestCase
     entries.each_key { |name| credentials.singleton_class.remove_method(name) }
   end
 
+  def count_shot_data_downloads
+    service = ShotInformation.remote_service
+    original = service.method(:download)
+    downloads = Concurrent::AtomicFixnum.new
+    service.define_singleton_method(:download) do |*args, **options|
+      downloads.increment
+      original.call(*args, **options)
+    end
+    yield
+    downloads.value
+  ensure
+    service.singleton_class.remove_method(:download)
+  end
+
+  def peak_shot_data_downloads
+    service = ShotInformation.remote_service
+    original = service.method(:download)
+    active = Concurrent::AtomicFixnum.new
+    peak = Concurrent::AtomicFixnum.new
+    service.define_singleton_method(:download) do |*args, **options|
+      current = active.increment
+      peak.update { [it, current].max }
+      sleep 0.2
+      original.call(*args, **options)
+    ensure
+      active.decrement
+    end
+    yield
+    peak.value
+  ensure
+    service.singleton_class.remove_method(:download)
+  end
+
+  def with_shot_data(shot)
+    shot.load_shot_data(shot.information.remote_body) if shot.information
+    shot
+  end
+
   def capture_appsignal_messages
     messages = []
     original = Appsignal.method(:set_message)

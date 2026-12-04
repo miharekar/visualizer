@@ -6,12 +6,12 @@ class ShotInformation
     PARALLELISM = 8
     CHECK_COUNTS = {checked: 0, missing: 0, mismatched: 0, fixed: 0}.freeze
 
-    def finalize_backfill(uploaded_payload)
+    def finalize_backfill(uploaded_payload, uploaded_body)
       with_lock do
         if remote_payload_json != uploaded_payload
           sync_remote
         else
-          update_shot_columns
+          update_shot_columns(uploaded_body)
         end
       end
     rescue ActiveRecord::RecordNotFound
@@ -21,7 +21,7 @@ class ShotInformation
     def check_remote
       with_lock do
         status = remote_status
-        upload_remote unless status == :ok
+        sync_remote unless status == :ok
         status
       end
     rescue ActiveRecord::RecordNotFound
@@ -38,8 +38,9 @@ class ShotInformation
         pending = Shot.where(id: window, parser: nil).ids
         batch = where(shot_id: pending).to_a
         payloads = batch.map(&:remote_payload_json)
-        results = in_parallel(batch.map { [it.shot_id, it.remote_body] }) { |shot_id, body| upload_remote_body(shot_id, body) }
-        batch.zip(payloads, results) { |information, payload, (_, error)| information.finalize_backfill(payload) unless error }
+        bodies = batch.map(&:remote_body)
+        results = in_parallel(batch.map(&:shot_id).zip(bodies)) { |shot_id, body| upload_remote_body(shot_id, body) }
+        batch.zip(payloads, bodies, results) { |information, payload, body, (_, error)| information.finalize_backfill(payload, body) unless error }
         raise_first_error(results)
         window.last if window.size == limit
       end

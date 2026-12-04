@@ -86,7 +86,7 @@ module Parsers
 
     test "detects gaggimate stage indices" do
       shot = new_shot("test/files/gaggimate-v1.json")
-      chart = ShotChart.new(shot)
+      chart = ShotChart.new(with_shot_data(shot))
 
       assert_equal [72], chart.parsed_shot.stage_indices
       assert_equal [{value: 8327.0}], chart.stages

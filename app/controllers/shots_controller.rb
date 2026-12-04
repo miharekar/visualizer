@@ -25,7 +25,7 @@ class ShotsController < ApplicationController
 
   def show
     respond_to do |format|
-      format.html { @chart = ShotChart.new(@shot, Current.user) if @shot.information }
+      format.html { @chart = ShotChart.new(@shot, Current.user) if @shot.shot_data }
       format.json { render_api_endpoint_error }
     end
   rescue ShotChart::ParsedShot::NoData
@@ -35,6 +35,7 @@ class ShotsController < ApplicationController
 
   def compare
     @comparison = Shot.find(params[:comparison])
+    Shot.preload_shot_data([@shot, @comparison])
     @chart = ShotChartCompare.new(@shot, @comparison, Current.user)
   rescue ActiveRecord::RecordNotFound
     flash[:alert] = "Comparison shot not found!"
