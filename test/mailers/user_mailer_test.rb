@@ -78,6 +78,9 @@ class UserMailerTest < ActionMailer::TestCase
     assert_includes text, "Miha"
     assert_not_includes text, "Black Friday"
     assert_not_includes text, "2024"
+    assert_includes text, "Your cards keep updating until the end of the year"
+    assert_not_includes text, "couple of days"
+    assert_not_includes text, "last second"
   end
 
   test "yearly brew email without shots is friendly and still links to the cards" do
@@ -90,6 +93,10 @@ class UserMailerTest < ActionMailer::TestCase
     assert_not_includes text, "Total shots this year"
     assert document.at_css("a[href='https://visualizer.test/yearly_brew/2026']")
     assert_includes text, "VISUALIZER10"
+    assert document.at_css("a[href='https://banibeans.si/']")
+    assert_includes text, "most of December is still ahead"
+    assert_not_includes text, "couple of days"
+    assert_not_includes text, "last second"
   end
 
   test "yearly brew email is not delivered to opted out users" do
