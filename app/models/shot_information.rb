@@ -3,7 +3,6 @@ class ShotInformation < ApplicationRecord
   include Profile
   include ParserName
   include Remote
-  include Backfill
 
   belongs_to :shot, inverse_of: :information
 
