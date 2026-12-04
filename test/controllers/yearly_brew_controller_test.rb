@@ -112,7 +112,7 @@ class YearlyBrewControllerTest < ActionDispatch::IntegrationTest
       get personal_yearly_brew_url(year: 2026)
     end
 
-    assert_includes letter_text, "2026 isn't over yet, so these numbers keep updating until the end of the year. So far: 1.03 million coffee shots, more than all of 2025 (1 million). 🚀 3,781 people have brewed, 19% more than in 2025, and plenty of you were new - welcome! 👋 All time, that makes 10.5k users and 4.75 million shots."
+    assert_includes letter_text, "2026 isn't over yet, so these numbers keep updating until the end of the year. So far, you've uploaded 1.03 million shots, more than in all of 2025 (1 million). 3,781 of you have brewed, 19% more than in 2025, and plenty of you were new. Welcome! 👋 All time, that's 10.5k users and 4.75 million shots. I still can't quite believe it. 🤯"
   end
 
   test "letter is final and past tense from the moment the year ends" do
@@ -124,7 +124,7 @@ class YearlyBrewControllerTest < ActionDispatch::IntegrationTest
       get personal_yearly_brew_url(year: 2026)
     end
 
-    assert_includes letter_text, "2026 was a big one: 1.03 million coffee shots, more than all of 2025 (1 million). 🚀 3,781 people brewed, 19% more than in 2025, and plenty of you were new - welcome! 👋 All time, that makes 10.5k users and 4.75 million shots."
+    assert_includes letter_text, "2026 was a big one: you uploaded 1.03 million shots, more than in all of 2025 (1 million). 3,781 of you brewed, 19% more than in 2025, and plenty of you were new. Welcome! 👋 All time, that's 10.5k users and 4.75 million shots. I still can't quite believe it. 🤯"
     assert_not_includes letter_text, "isn't over yet"
     assert_not_includes letter_text, "have brewed"
   end
@@ -148,11 +148,13 @@ class YearlyBrewControllerTest < ActionDispatch::IntegrationTest
       [Time.utc(2026, 12, 1), Time.utc(2027, 1, 2)].each do |now|
         travel_to(now) { get personal_yearly_brew_url(year: 2026) }
 
-        assert_includes letter_text, "#{ActiveSupport::NumberHelper.number_to_delimited(brewers)} people"
-        assert_includes letter_text, "more than all of 2025 (1 million)"
+        count = ActiveSupport::NumberHelper.number_to_delimited(brewers)
+        verb = now.year == 2026 ? "have brewed" : "brewed"
+        assert_includes letter_text, "more than in all of 2025 (1 million)"
         if growth
-          assert_includes letter_text, growth
+          assert_includes letter_text, "#{count} of you #{verb}, #{growth}, and plenty"
         else
+          assert_includes letter_text, "#{count} of you #{verb}, and plenty"
           assert_not_includes letter_text, "% more than"
         end
       end
@@ -174,11 +176,14 @@ class YearlyBrewControllerTest < ActionDispatch::IntegrationTest
       /updates/tasting-assessments
       /updates/a-richer-note-taking-experience
       /updates/bending-the-tables
+      /premium
       https://banibeans.si/
     ], links
     %w[frozen-bags-hot-shots haunted-tables autumn-cleaning thai-ing-up-loose-ends tag-you-re-it].each { assert_not_includes response.body, it }
     assert_includes text, "through three weeks in Japan and two in Thailand"
     assert_not_includes text, "a month in Japan"
+    assert_includes text, "52 GB to just 3 GB"
+    assert_includes text, "See you in 2027!"
     assert_includes text, "VISUALIZER10"
     assert_includes text, "Miha"
   end

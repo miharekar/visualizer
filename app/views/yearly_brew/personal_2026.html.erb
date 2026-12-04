@@ -49,27 +49,29 @@
     <% letter = letter_2026(@yearly_brew) %>
     <p>
       <% if letter[:final] %>
-        2026 was a big one: <strong><%= letter[:shots] %> coffee shots</strong>, more than all of 2025 (1 million). 🚀
-        <strong><%= letter[:brewers] %> people</strong> brewed<% if letter[:growth] %>, <%= letter[:growth] %>% more than in 2025<% end %>, and plenty of you were new - welcome! 👋
+        2026 was a big one: you uploaded <strong><%= letter[:shots] %> shots</strong>, more than in all of 2025 (1 million).
+        <strong><%= letter[:brewers] %> of you</strong> brewed<% if letter[:growth] %>, <%= letter[:growth] %>% more than in 2025<% end %>, and plenty of you were new. Welcome! 👋
       <% else %>
-        2026 isn't over yet, so these numbers keep updating until the end of the year. So far: <strong><%= letter[:shots] %> coffee shots</strong>, more than all of 2025 (1 million). 🚀
-        <strong><%= letter[:brewers] %> people</strong> have brewed<% if letter[:growth] %>, <%= letter[:growth] %>% more than in 2025<% end %>, and plenty of you were new - welcome! 👋
+        2026 isn't over yet, so these numbers keep updating until the end of the year. So far, you've uploaded <strong><%= letter[:shots] %> shots</strong>, more than in all of 2025 (1 million).
+        <strong><%= letter[:brewers] %> of you</strong> have brewed<% if letter[:growth] %>, <%= letter[:growth] %>% more than in 2025<% end %>, and plenty of you were new. Welcome! 👋
       <% end %>
-      All time, that makes <strong><%= letter[:users] %> users</strong> and <strong><%= letter[:all_time_shots] %> shots</strong>. I still can't quite believe it. 🤯
+      All time, that's <strong><%= letter[:users] %> users</strong> and <strong><%= letter[:all_time_shots] %> shots</strong>. I still can't quite believe it. 🤯
     </p>
     <p>
-      Feature-wise, the year started with a <%= link_to "new payment processor and Meticulous support", "/updates/new-year-new-payment-processor-meticulous-support-and-much-more", target: "_blank", class: link_classes %>.
-      Then came <%= link_to "tasting assessments", "/updates/tasting-assessments", target: "_blank", class: link_classes %> for Premium users, a <%= link_to "proper rich text editor for notes", "/updates/a-richer-note-taking-experience", target: "_blank", class: link_classes %> and, in October, <%= link_to "Journal", "/updates/bending-the-tables", target: "_blank", class: link_classes %>, the biggest addition in years, which got a lot faster a few weeks later.
-      And somehow I kept it all running through three weeks in Japan and two in Thailand. 😅
+      It was a busy year on my side too. January brought a <%= link_to "new payment processor and Meticulous support", "/updates/new-year-new-payment-processor-meticulous-support-and-much-more", target: "_blank", class: link_classes %>, then came <%= link_to "tasting assessments", "/updates/tasting-assessments", target: "_blank", class: link_classes %> and a <%= link_to "proper rich text editor for notes", "/updates/a-richer-note-taking-experience", target: "_blank", class: link_classes %>.
+      In October, <%= link_to "Journal", "/updates/bending-the-tables", target: "_blank", class: link_classes %> put your shots in an editable table, the biggest addition in years, and in December the database shrank from <strong>52 GB to just 3 GB</strong>. 🚀
     </p>
     <p>
-      None of this would be possible without you, and especially without the Premium users who keep this project alive. Thank you, really. 🙏
+      And somehow I kept it all running through three weeks in Japan and two in Thailand. Well, almost. 😅
     </p>
     <p>
-      My friend <a href="https://banibeans.si/" class="<%= link_classes %>" target="_blank">Luka (Banibeans)</a> is still offering Visualizer users 10% off with <code class="rounded bg-neutral-200 px-1 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">VISUALIZER10</code>. Perfect for starting 2027 with some tasty beans. ✨
+      None of this would be possible without you, and especially without the <%= link_to "Premium", premium_index_path, target: "_blank", class: link_classes %> users who keep this project alive. Thank you, really. 🙏
     </p>
     <p>
-      And whatever you're celebrating, I wish you wonderful holidays filled with great coffee and even better company. 🥂
+      My friend <a href="https://banibeans.si/" class="<%= link_classes %>" target="_blank">Luka (Banibeans)</a> is still offering Visualizer users <strong>10% off</strong> with <code class="rounded bg-neutral-200 px-1 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">VISUALIZER10</code>. Perfect for starting 2027 with some tasty beans. ✨
+    </p>
+    <p>
+      Whatever you're celebrating, I wish you wonderful holidays filled with great coffee and even better company. See you in 2027! 🥂
     </p>
     <p>Miha</p>
   </div>
