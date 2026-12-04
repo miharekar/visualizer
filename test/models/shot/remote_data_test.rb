@@ -33,17 +33,6 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
     assert_equal data.data, shot.shot_data.data
   end
 
-  test "saving a shot writes nothing to shot_informations" do
-    count = -> { ActiveRecord::Base.connection.select_value("SELECT count(*) FROM shot_informations") }
-
-    assert_no_difference count do
-      user = create(:user)
-      content = File.read("test/files/beanconqueror_real.json")
-      Shot.from_file(user, content).save!
-      Shot.from_file(user, content.sub("\"Holm\"", "\"Again\"")).save!
-    end
-  end
-
   test "information round trips nil fields" do
     shot = create(:shot, shot_data: ShotData.new)
 

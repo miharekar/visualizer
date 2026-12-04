@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "dblink"
   enable_extension "pg_catalog.plpgsql"
@@ -260,16 +260,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
     t.index ["code"], name: "index_shared_shots_on_code", unique: true
     t.index ["shot_id"], name: "index_shared_shots_on_shot_id"
     t.index ["user_id"], name: "index_shared_shots_on_user_id"
-  end
-
-  create_table "shot_informations", id: :uuid, default: -> { "public.gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "shot_id", null: false
-    t.jsonb "data"
-    t.jsonb "extra"
-    t.jsonb "profile_fields"
-    t.jsonb "timeframe"
-    t.jsonb "brewdata"
-    t.index ["shot_id"], name: "index_shot_informations_on_shot_id"
   end
 
   create_table "shot_tags", id: false, force: :cascade do |t|
