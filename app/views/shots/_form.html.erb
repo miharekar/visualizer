@@ -154,12 +154,12 @@
               <% @shot.shot_data.brewdata.each do |group, values| %>
                 <% next if group == "brewFlow" || !values.is_a?(Hash) %>
                 <% values.each do |key, value| %>
-                  <% value = brewdata_input_value(value) %>
-                  <% next unless value %>
                   <% path = [group, key].join("/") %>
+                  <% value = params.dig(:shot, :brewdata, path) || brewdata_input_value(value) %>
+                  <% next unless value %>
                   <div class="col-span-6 sm:col-span-3">
                     <%= brewdata.label path, [group, key].map { it.underscore.humanize }.join(": "), class: "standard-label" %>
-                    <%= brewdata.text_field path, value: params.dig(:shot, :brewdata, path) || value, class: "mt-1 standard-input" %>
+                    <%= brewdata.text_field path, value:, class: "mt-1 standard-input" %>
                   </div>
                 <% end %>
               <% end %>

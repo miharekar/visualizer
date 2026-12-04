@@ -222,6 +222,42 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
     assert_nil Shot.find(shot.id).shot_data.brewdata.dig("bean", "cost")
   end
 
+  test "marking the data changed after an in-place brewdata edit uploads it and moves updated_at" do
+    shot = Shot.find(create(:shot, shot_data: ShotData.new(timeframe: [0, 1], brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "old", "n" => 5}})).id)
+    Shot.where(id: shot.id).update_all(updated_at: 1.day.ago) # rubocop:disable Rails/SkipsModelValidations
+    shot = Shot.find(shot.id)
+    updated_at = shot.updated_at
+
+    shot.shot_data.brewdata["g"]["k"] = "new"
+    shot.shot_data_will_change!
+    uploads = count_shot_data_uploads { shot.save! }
+
+    assert_equal 1, uploads
+    assert_equal({"parser" => "Parsers::Gaggiuino", "g" => {"k" => "new", "n" => 5}}, stored(shot)["brewdata"])
+    assert_operator Shot.find(shot.id).updated_at, :>, updated_at
+  end
+
+  test "re-uploading an existing shot moves updated_at even when no column changes" do
+    user = create(:user)
+    content = File.read("test/files/beanconqueror_real.json")
+    shot = Shot.from_file(user, content)
+    shot.save!
+    Shot.where(id: shot.id).update_all(updated_at: 1.day.ago) # rubocop:disable Rails/SkipsModelValidations
+    updated_at = shot.reload.updated_at
+
+    again = Shot.from_file(user, content)
+    assert_equal shot.id, again.id
+    again.save!
+
+    assert_operator Shot.find(shot.id).updated_at, :>, updated_at
+  end
+
+  test "creating a shot with data does not need an updated_at bump" do
+    shot = create(:shot, :with_information)
+
+    assert_equal shot.created_at, shot.updated_at
+  end
+
   test "beanconqueror? reads the parser column" do
     assert build(:shot, parser: "Parsers::Beanconqueror").beanconqueror?
     assert_not build(:shot, parser: "Parsers::Gaggiuino").beanconqueror?
