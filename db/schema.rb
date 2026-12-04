@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "dblink"
   enable_extension "pg_catalog.plpgsql"
@@ -307,7 +307,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_130000) do
     t.integer "bitterness"
     t.string "parser"
     t.boolean "has_profile", default: false, null: false
-    t.string "information_version"
     t.index ["airtable_id"], name: "index_shots_on_airtable_id"
     t.index ["bean_brand"], name: "index_shots_on_bean_brand", opclass: :gin_trgm_ops, using: :gin
     t.index ["bean_notes"], name: "index_shots_on_bean_notes", opclass: :gin_trgm_ops, using: :gin

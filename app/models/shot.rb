@@ -8,8 +8,6 @@ class Shot < ApplicationRecord
   include SanitizedRichText
   include VariableImageAttachment
 
-  self.ignored_columns += %w[information_version]
-
   DAILY_LIMIT = 30
   TASTING_ASSESSMENT_ATTRIBUTES = %i[fragrance aroma flavor aftertaste acidity bitterness sweetness mouthfeel].freeze
   LIST_ATTRIBUTES = %i[id user_id start_time updated_at profile_title bean_weight drink_weight drink_tds drink_ey espresso_enjoyment barista bean_brand bean_type duration grinder_model grinder_setting].freeze
