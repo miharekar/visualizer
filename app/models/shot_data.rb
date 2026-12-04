@@ -51,13 +51,7 @@ class ShotData
   end
 
   def chart_data?
-    !beanconqueror?
-  end
-
-  %w[beanconqueror gaggiuino gaggimate].each do |parser|
-    define_method(:"#{parser}?") do
-      parser_name == parser
-    end
+    parser_name != "beanconqueror"
   end
 
   def parser_name
