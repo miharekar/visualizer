@@ -1,5 +1,4 @@
 class ShotData
-  prepend MemoWise
   include Profile
 
   def self.remote_service
