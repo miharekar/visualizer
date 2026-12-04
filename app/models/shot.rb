@@ -15,7 +15,6 @@ class Shot < ApplicationRecord
   belongs_to :user, optional: true, touch: true
   belongs_to :coffee_bag, optional: true
   belongs_to :canonical_coffee_bag, optional: true
-  has_one :information, class_name: "ShotInformation", dependent: :destroy, inverse_of: :shot
   has_many :shared_shots, dependent: :destroy
   has_many :shot_tags, dependent: :destroy
   has_many :tags, through: :shot_tags

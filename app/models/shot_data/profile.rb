@@ -1,6 +1,6 @@
 require "csv"
 
-class ShotInformation
+class ShotData
   module Profile
     prepend MemoWise
 

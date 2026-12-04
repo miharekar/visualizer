@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "dblink"
   enable_extension "pg_catalog.plpgsql"
@@ -415,7 +415,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_100000) do
   add_foreign_key "sessions", "users"
   add_foreign_key "shared_shots", "shots"
   add_foreign_key "shared_shots", "users"
-  add_foreign_key "shot_informations", "shots"
   add_foreign_key "shot_tags", "shots"
   add_foreign_key "shot_tags", "tags"
   add_foreign_key "shots", "canonical_coffee_bags"

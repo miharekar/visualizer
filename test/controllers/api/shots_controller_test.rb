@@ -182,8 +182,7 @@ module Api
     end
 
     test "shot without a profile has no profile_url and profile download is rejected" do
-      shot = FactoryBot.create(:shot, :with_information, user:)
-      shot.information.update!(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => nil))
+      shot = FactoryBot.create(:shot, :with_information, user:, shot_data: ShotData.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => nil)))
 
       get api_shot_url(shot), headers: auth_headers(user), as: :json
       assert_response :success
@@ -196,15 +195,14 @@ module Api
       get api_shot_profile_url(shot, format: :json), headers: auth_headers(user)
       assert_response :unprocessable_content
 
-      shot.information.update!(profile_fields: {"profile_title" => "Foo", "profile_notes" => "", "advanced_shot" => "{}"})
+      shot.update!(shot_data: ShotData.new(profile_fields: {"profile_title" => "Foo", "profile_notes" => "", "advanced_shot" => "{}"}))
       get api_shot_url(shot), headers: auth_headers(user), as: :json
       assert_includes response.parsed_body.keys, "profile_url"
     end
 
     test "profile download serves tcl for a json-only decent shot" do
-      shot = FactoryBot.create(:shot, :with_information, user:)
       json = {"title" => "Simple", "steps" => [{"name" => "fill", "pump" => "flow", "flow" => 8, "seconds" => 20, "temperature" => 88}]}
-      shot.information.update!(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => json))
+      shot = FactoryBot.create(:shot, :with_information, user:, shot_data: ShotData.new(profile_fields: Parsers::Base::PROFILE_FIELDS.index_with(nil).merge("json" => json)))
 
       get api_shot_url(shot), headers: auth_headers(user), as: :json
       assert_includes response.parsed_body.keys, "profile_url"
@@ -217,8 +215,7 @@ module Api
     end
 
     test "profile download serves json for a gaggimate-style shot" do
-      shot = FactoryBot.create(:shot, :with_information, user:)
-      shot.information.update!(profile_fields: {"label" => "Foo"})
+      shot = FactoryBot.create(:shot, :with_information, user:, shot_data: ShotData.new(profile_fields: {"label" => "Foo"}))
 
       get api_shot_profile_url(shot), headers: auth_headers(user)
       assert_response :success
@@ -395,6 +392,46 @@ module Api
       assert_not_includes item.keys, "timeframe"
     end
 
+    test "shot lists make no storage downloads and still link profiles" do
+      shot = FactoryBot.create(:shot, :with_information, user:, shot_data: ShotData.new(profile_fields: {"label" => "Foo"}))
+      create(:shared_shot, shot:, user:)
+
+      downloads = count_shot_data_downloads do
+        get api_shots_url(full: 1), headers: auth_headers(user), as: :json
+        assert_response :success
+        assert_equal api_shot_profile_url(shot), response.parsed_body["data"].first["profile_url"]
+
+        get shared_api_shots_url, headers: auth_headers(user), as: :json
+        assert_response :success
+        assert_equal api_shot_profile_url(shot), response.parsed_body.first["profile_url"]
+      end
+
+      assert_equal 0, downloads
+    end
+
+    test "shared with_data downloads each shot once" do
+      2.times { create(:shared_shot, shot: FactoryBot.create(:shot, :with_information, user:), user:) }
+
+      downloads = count_shot_data_downloads do
+        get shared_api_shots_url(with_data: 1), headers: auth_headers(user), as: :json
+        assert_response :success
+        assert_equal [[0, 1]], response.parsed_body.pluck("timeframe").uniq
+      end
+
+      assert_equal 2, downloads
+    end
+
+    test "shared with_data downloads shots at the same time" do
+      3.times { create(:shared_shot, shot: FactoryBot.create(:shot, :with_information, user:), user:) }
+
+      peak = peak_shot_data_downloads do
+        get shared_api_shots_url(with_data: 1), headers: auth_headers(user), as: :json
+        assert_response :success
+      end
+
+      assert_operator peak, :>, 1
+    end
+
     test "index with full is rate limited more strictly" do
       10.times do
         get api_shots_url(full: 1), headers: auth_headers(user), as: :json
@@ -421,8 +458,8 @@ module Api
       assert_equal "00:00:00.000", json_response["brewdata"]["brewFlow"]["weight"].first["timestamp"]
       assert_equal "00:00:00.107", json_response["brewdata"]["brewFlow"]["weight"].second["timestamp"]
       assert_equal "00:00:00.001", json_response["brewdata"]["brewFlow"]["realtimeFlow"].first["timestamp"]
-      assert_includes shot.reload.information.brewdata.to_json, "unix_timestamp"
-      assert_equal "17:18:21.961", shot.information.brewdata["brewFlow"]["weight"].first["timestamp"]
+      assert_includes shot.reload.shot_data.brewdata.to_json, "unix_timestamp"
+      assert_equal "17:18:21.961", shot.shot_data.brewdata["brewFlow"]["weight"].first["timestamp"]
 
       get api_shot_url(shot), headers: auth_headers(hidden_user), as: :json
       assert_response :success
@@ -864,58 +901,6 @@ module Api
     def create_access_token_for(user, scopes: "read write upload")
       application = Doorkeeper::Application.create!(name: "Test App", owner: user, redirect_uri: "urn:ietf:wg:oauth:2.0:oob")
       Doorkeeper::AccessToken.create!(application:, resource_owner_id: user.id, scopes:, expires_in: 1.week)
-    end
-
-    def saved_shot_with_profile(**attributes)
-      shot = FactoryBot.create(:shot, user:, sha: SecureRandom.hex(20), **attributes)
-      FactoryBot.create(:shot_information, shot:, profile_fields: {"label" => "Foo"})
-      Shot.find(shot.id)
-    end
-
-    test "shot lists make no storage downloads and still link profiles" do
-      shot = saved_shot_with_profile
-      create(:shared_shot, shot:, user:)
-      Rails.cache.clear
-
-      downloads = count_shot_data_downloads do
-        get api_shots_url(full: 1), headers: auth_headers(user), as: :json
-        assert_response :success
-        assert_equal api_shot_profile_url(shot), response.parsed_body["data"].first["profile_url"]
-
-        get shared_api_shots_url, headers: auth_headers(user), as: :json
-        assert_response :success
-        assert_equal api_shot_profile_url(shot), response.parsed_body.first["profile_url"]
-      end
-
-      assert_equal 0, downloads
-    end
-
-    test "shared with_data downloads each shot once and at the same time" do
-      3.times { create(:shared_shot, shot: saved_shot_with_profile, user:) }
-      Rails.cache.clear
-
-      peak = peak_shot_data_downloads do
-        get shared_api_shots_url(with_data: 1), headers: auth_headers(user), as: :json
-        assert_response :success
-        assert_equal [[0, 1]], response.parsed_body.pluck("timeframe").uniq
-      end
-
-      assert_operator peak, :>, 1
-      Rails.cache.clear
-      assert_equal 3, count_shot_data_downloads { get shared_api_shots_url(with_data: 1), headers: auth_headers(user), as: :json }
-    end
-
-    test "show and profile come from R2 and not from the row" do
-      shot = saved_shot_with_profile
-      ShotInformation.where(shot_id: shot.id).update_all(data: nil, timeframe: nil, brewdata: nil, profile_fields: nil, extra: nil) # rubocop:disable Rails/SkipsModelValidations
-      Rails.cache.clear
-
-      get api_shot_url(shot), headers: auth_headers(user), as: :json
-      assert_equal [0, 1], response.parsed_body["timeframe"]
-
-      get api_shot_profile_url(shot, format: :json), headers: auth_headers(user)
-      assert_response :success
-      assert_equal "{\n  \"label\": \"Foo\"\n}", response.body
     end
   end
 end

@@ -143,6 +143,29 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Comparison"
   end
 
+  test "compare downloads both shots at the same time" do
+    first = create(:shot, :with_information, user: @user)
+    second = create(:shot, :with_information, user: @user)
+
+    peak = peak_shot_data_downloads do
+      get "/shots/#{first.id}/compare/#{second.id}"
+      assert_response :success
+    end
+
+    assert_operator peak, :>, 1
+  end
+
+  test "show offers the profile download only for a shot with a profile" do
+    with_profile = create(:shot, :with_information, user: @user, duration: 30, shot_data: ShotData.new(data: {"espresso_weight" => [0, 1]}, timeframe: [0, 1], profile_fields: {"label" => "Foo"}))
+    without_profile = create(:shot, :with_information, user: @user, duration: 30)
+
+    get shot_url(with_profile)
+    assert_select "a[title='Download this profile'][href=?]", api_shot_profile_path(with_profile)
+
+    get shot_url(without_profile)
+    assert_select "a[title='Download this profile']", count: 0
+  end
+
   test "compare renders the copy URL button for signed-in and signed-out viewers" do
     comparison = create(:shot, user: @user, duration: 30)
     url = "#{shot_url(@shot)}/compare/#{comparison.id}"
@@ -309,14 +332,24 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "failed imported edit keeps submitted brewdata including blank values" do
-    imported = create(:shot, :with_information, user: @user)
-    imported.information.update!(brewdata: {settings: {temperature: "93", pressure: "9"}})
+    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93", "pressure" => "9"}}))
     patch shot_url(imported), params: {shot: {espresso_enjoyment: "101", brewdata: {"settings/temperature" => "94", "settings/pressure" => ""}}}
     assert_response :unprocessable_content
     assert_select "input[name='shot[brewdata][settings/temperature]'][value='94']"
     assert_select "input[name='shot[brewdata][settings/pressure]'][value='']"
-    assert_equal "93", imported.information.reload.brewdata.dig("settings", "temperature")
-    assert_equal "9", imported.information.brewdata.dig("settings", "pressure")
+    assert_equal "93", imported.reload.shot_data.brewdata.dig("settings", "temperature")
+    assert_equal "9", imported.shot_data.brewdata.dig("settings", "pressure")
+  end
+
+  test "imported edit without brewdata changes does not upload or download" do
+    imported = create(:shot, :with_information, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
+
+    downloads = count_shot_data_downloads do
+      patch shot_url(imported), params: {shot: {profile_title: "Edited"}}
+      assert_response :see_other
+    end
+
+    assert_equal 0, downloads
   end
 
   test "manual create enforces daily limit by creation date" do
@@ -412,85 +445,5 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
       delete shot_url(@shot), as: :json
       assert_response :not_acceptable
     end
-  end
-
-  def saved_beanconqueror(user: @user, **attributes)
-    shot = Shot.from_file(user, Rails.root.join("test/files/beanconqueror_real.json").read)
-    shot.assign_attributes(attributes)
-    shot.save!
-    Shot.find(shot.id)
-  end
-
-  def blank_row(shot)
-    ShotInformation.where(shot_id: shot.id).update_all(data: nil, timeframe: nil, brewdata: nil, profile_fields: nil, extra: nil) # rubocop:disable Rails/SkipsModelValidations
-  end
-
-  test "show renders the details and the chart from R2 and not from the row" do
-    shot = saved_beanconqueror(public: true)
-    blank_row(shot)
-    Rails.cache.clear
-
-    get shot_url(shot)
-
-    assert_response :success
-    assert_select "td", text: "Holm"
-    assert_not_equal "[]", css_select("[data-shot-charts-shot-data-value]").first["data-shot-charts-shot-data-value"]
-  end
-
-  test "compare downloads both shots at the same time" do
-    first = saved_beanconqueror
-    second = saved_beanconqueror
-    Rails.cache.clear
-
-    peak = peak_shot_data_downloads do
-      get "/shots/#{first.id}/compare/#{second.id}"
-      assert_response :success
-    end
-
-    assert_operator peak, :>, 1
-  end
-
-  test "share offers the profile download from the has_profile column without a download" do
-    with_profile = create(:shot, user: @user, sha: SecureRandom.hex(20), duration: 30)
-    create(:shot_information, shot: with_profile, profile_fields: {"label" => "Foo"})
-    without_profile = create(:shot, user: @user, sha: SecureRandom.hex(20), duration: 30)
-    create(:shot_information, shot: without_profile)
-
-    get shot_url(with_profile)
-    assert_select "a[title='Download this profile'][href=?]", api_shot_profile_path(with_profile)
-
-    get shot_url(without_profile)
-    assert_select "a[title='Download this profile']", count: 0
-  end
-
-  test "the edit form shows the values from R2" do
-    shot = saved_beanconqueror
-    blank_row(shot)
-    Rails.cache.clear
-
-    get edit_shot_url(shot)
-
-    assert_select "input[name='shot[brewdata][bean/name]'][value='Holm']"
-  end
-
-  test "an edit through the form writes the row and R2, bumps the version and shows on the shot page" do
-    shot = saved_beanconqueror
-    version = shot.information_version
-    updated_at = shot.updated_at
-
-    get edit_shot_url(shot)
-    inputs = css_select("input[name^='shot[brewdata]']").to_h { [it["name"][/\[brewdata\]\[(.+)\]\z/, 1], it["value"]] }
-    inputs["bean/name"] = "Edited name"
-    patch shot_url(shot), params: {shot: {profile_title: shot.profile_title, brewdata: inputs}}
-    assert_response :see_other
-
-    after = Shot.find(shot.id)
-    assert_not_equal version, after.information_version
-    assert_equal "Edited name", ShotInformation.find_by!(shot_id: shot.id).brewdata.dig("bean", "name")
-    assert_equal "Edited name", JSON.parse(Zlib.gunzip(ShotInformation.download_remote_body(shot.id))).dig("brewdata", "bean", "name")
-    assert_equal 0, count_shot_data_downloads { assert_equal "Edited name", after.shot_data.brewdata.dig("bean", "name") }
-    get shot_url(shot)
-    assert_select "td", text: "Edited name"
-    assert_operator after.updated_at, :>=, updated_at
   end
 end
