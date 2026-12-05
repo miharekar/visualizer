@@ -19,6 +19,7 @@ registerHooks({
 const { default: Modal } = await import("../../app/javascript/controllers/modal_controller.js")
 const { default: Combobox } = await import("../../app/javascript/controllers/combobox_controller.js")
 const { default: Search } = await import("../../app/javascript/controllers/search_controller.js")
+const { default: ImageForm } = await import("../../app/javascript/controllers/image_form_controller.js")
 
 function combobox(ids = ["Zulu", "Alpha"]) {
   const controller = new Combobox()
@@ -203,4 +204,16 @@ test("keyboard, touch click, and programmatic selection keep values and change e
     controller.blur({ relatedTarget: {}, stopPropagation() {} })
     assert.equal(controller.shown, false)
   }
+})
+
+test("image form updates label with textContent instead of innerHTML", () => {
+  const controller = new ImageForm()
+  controller.labelTarget = {
+    textContent: "",
+    set innerHTML(_value) {
+      assert.fail("filename must not be written to innerHTML")
+    }
+  }
+  controller.update({ currentTarget: { files: [{ name: "<img src=x onerror=alert(1)>.png" }] } })
+  assert.equal(controller.labelTarget.textContent, "<img src=x onerror=alert(1)>.png")
 })

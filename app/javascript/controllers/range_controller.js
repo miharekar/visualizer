@@ -16,7 +16,7 @@ export default class extends Controller {
       this.rangeTarget.value = value
     }
     if (this.hasTextTarget) {
-      this.textTarget.innerHTML = value
+      this.textTarget.textContent = value
     }
     if (this.hasColorTarget) {
       this.colorTarget.style.backgroundColor = "hsl(" + hue + ", 70%, 50%)"
