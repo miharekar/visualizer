@@ -358,7 +358,6 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
 
   test "imported edit without brewdata changes does not upload or download" do
     imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93"}}))
-    Rails.cache.clear
 
     downloads = count_shot_data_downloads do
       patch shot_url(imported), params: {shot: {profile_title: "Edited"}}

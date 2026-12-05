@@ -73,58 +73,6 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
     end
 
     assert_equal "Parsers::Gaggiuino", Shot.find(shot.id).parser
-    assert_equal "Parsers::Gaggiuino", Shot.find(shot.id).shot_data.parser
-  end
-
-  test "a fresh read after a create makes no download" do
-    shot = create(:shot, :with_shot_data)
-
-    assert_equal 0, count_shot_data_downloads { assert_equal [0, 1], Shot.find(shot.id).shot_data.timeframe }
-  end
-
-  test "a fresh read after an in-place brewdata edit makes no download and sees the edit" do
-    shot = Shot.find(create(:shot, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Gaggiuino", "g" => {"k" => "old"}})).id)
-    shot.shot_data.brewdata["g"]["k"] = "new"
-    shot.shot_data_will_change!
-    shot.save!
-
-    assert_equal 0, count_shot_data_downloads { assert_equal "new", Shot.find(shot.id).shot_data.brewdata.dig("g", "k") }
-  end
-
-  test "a fresh read after a re-upload makes no download and sees the new data" do
-    user = create(:user)
-    content = File.read("test/files/beanconqueror_real.json")
-    shot = Shot.from_file(user, content)
-    shot.save!
-    again = Shot.from_file(user, content.sub('"cost": 10', '"cost": 11'))
-    again.save!
-
-    assert_equal shot.id, again.id
-    assert_equal 0, count_shot_data_downloads { assert_equal 11, Shot.find(shot.id).shot_data.brewdata.dig("bean", "cost") }
-  end
-
-  test "an unrelated update keeps the cache entry" do
-    shot = create(:shot, :with_shot_data)
-    shot.update!(profile_title: "Changed")
-
-    assert_equal 0, count_shot_data_downloads { Shot.find(shot.id).shot_data }
-  end
-
-  test "a cold cache downloads once and then serves from the cache" do
-    shot = create(:shot, :with_shot_data)
-    Rails.cache.clear
-
-    assert_equal 1, count_shot_data_downloads { Shot.find(shot.id).shot_data }
-    assert_equal 0, count_shot_data_downloads { Shot.find(shot.id).shot_data }
-  end
-
-  test "the delete job removes the cache entry" do
-    shot = create(:shot, :with_shot_data)
-    assert Rails.cache.exist?(ShotData.cache_key(shot.id))
-
-    ShotDataDeleteJob.perform_now(shot.id)
-
-    assert_not Rails.cache.exist?(ShotData.cache_key(shot.id))
   end
 
   test "unchanged save does not upload" do
@@ -160,7 +108,6 @@ class Shot::RemoteDataTest < ActiveSupport::TestCase
 
   test "shot data downloads once per record" do
     shot = Shot.find(create(:shot, :with_shot_data).id)
-    Rails.cache.clear
 
     downloads = count_shot_data_downloads { 3.times { shot.shot_data } }
 

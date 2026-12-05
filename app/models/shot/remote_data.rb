@@ -36,7 +36,7 @@ class Shot
     private
 
     def download_shot_data
-      ShotData.build(self, Rails.cache.fetch(ShotData.cache_key(id), compress: false) { ShotData.download(id) }) if parser
+      ShotData.build(self, ShotData.download(id)) if parser
     end
 
     def shot_data_changed?
