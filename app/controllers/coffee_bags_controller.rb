@@ -4,6 +4,7 @@ class CoffeeBagsController < ApplicationController
 
   before_action :require_authentication
   before_action :check_premium!
+  rate_limit to: 10, within: 1.minute, name: "coffee-bags-scrape-info", only: :scrape_info, by: -> { Current.user.id }, with: -> { render json: {error: "Too many requests. Please try again later."}, status: :too_many_requests }
   before_action :set_coffee_bag, only: %i[edit update duplicate destroy remove_image]
   before_action :load_coffee_bags, only: %i[index search]
   before_action :load_roasters, only: %i[new edit]
@@ -83,7 +84,7 @@ class CoffeeBagsController < ApplicationController
 
   def scrape_url
     uri = URI.parse(params[:url].to_s.strip)
-    uri if uri.is_a?(URI::HTTP) && uri.host.present?
+    uri if uri.is_a?(URI::HTTP) && uri.host.present? && CoffeeBagScraper::ALLOWED_PORTS.include?(uri.port)
   rescue URI::InvalidURIError
     nil
   end

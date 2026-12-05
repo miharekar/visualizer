@@ -34,13 +34,15 @@ class CoffeeBagsControllerTest < ActionDispatch::IntegrationTest
     assert_select "li[data-step=finalizing].text-right"
   end
 
-  test "scrape info rejects malformed URLs" do
-    assert_no_enqueued_jobs do
-      post scrape_info_coffee_bags_url, params: {url: "-lerida?srsltid=tracking", request_id: "request-id"}, as: :json
-    end
+  test "scrape info rejects malformed URLs and non-standard ports" do
+    ["-lerida?srsltid=tracking", "https://example.coffee:8443/bag"].each do |url|
+      assert_no_enqueued_jobs do
+        post scrape_info_coffee_bags_url, params: {url:, request_id: "request-id"}, as: :json
+      end
 
-    assert_response :unprocessable_content
-    assert_equal({"error" => "Please provide a valid HTTP or HTTPS URL."}, response.parsed_body)
+      assert_response :unprocessable_content
+      assert_equal({"error" => "Please provide a valid HTTP or HTTPS URL."}, response.parsed_body)
+    end
   end
 
   test "scrape info enqueues valid URLs" do

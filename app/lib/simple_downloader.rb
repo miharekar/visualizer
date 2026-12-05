@@ -9,6 +9,8 @@ class SimpleDownloader
     headers.each { |key, value| @request[key] = value }
     @http = Net::HTTP.new(uri.host, uri.port)
     @http.use_ssl = true
+    @http.open_timeout = 10
+    @http.read_timeout = 30
   end
 
   memo_wise def response

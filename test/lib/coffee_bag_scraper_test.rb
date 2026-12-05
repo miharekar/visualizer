@@ -7,12 +7,31 @@ class CoffeeBagScraperTest < ActiveSupport::TestCase
     assert_not IPAddr.new("8.8.8.8").multicast?
   end
 
-  test "rejects private addresses" do
+  test "rejects private and non-global addresses" do
     scraper = CoffeeBagScraper.new(create(:user), "http://127.0.0.1", "request-id")
 
-    error = assert_raises(ArgumentError) { scraper.__send__(:page_content, "http://127.0.0.1") }
+    %w[127.0.0.1 0.0.0.1 100.64.0.1 198.18.0.1 240.0.0.1].each do |host|
+      error = assert_raises(ArgumentError) { scraper.__send__(:page_content, "http://#{host}") }
+      assert_equal "URL must resolve to a public IP address", error.message
+    end
 
-    assert_equal "URL must resolve to a public IP address", error.message
+    %w[::ffff:100.64.0.1 64:ff9b::127.0.0.1 ::ffff:0:127.0.0.1 2002:7f00:0001::].each do |address|
+      assert scraper.__send__(:private_address?, address), "expected #{address} to be blocked"
+    end
+  end
+
+  test "rejects non-standard ports" do
+    scraper = CoffeeBagScraper.new(create(:user), "https://93.184.216.34:8443", "request-id")
+
+    assert_raises(ArgumentError) { scraper.__send__(:page_content, "https://93.184.216.34:8443") }
+  end
+
+  test "rejects oversized responses" do
+    scraper = CoffeeBagScraper.new(create(:user), "https://93.184.216.34", "request-id")
+    stub_request(:get, "https://93.184.216.34/").to_return(status: 200, body: "a" * (CoffeeBagScraper::MAX_RESPONSE_BYTES + 1))
+
+    error = assert_raises(ArgumentError) { scraper.__send__(:page_content, "https://93.184.216.34") }
+    assert_equal "Page is too large to scrape", error.message
   end
 
   test "rejects redirects to private addresses" do
