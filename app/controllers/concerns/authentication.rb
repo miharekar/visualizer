@@ -46,7 +46,9 @@ module Authentication
   def find_session_by_cookie
     return if cookies.signed[:session_id].blank?
 
-    Session.find_by(id: cookies.signed[:session_id])
+    Session.find_by(id: cookies.signed[:session_id])&.tap do |session|
+      session.update!(updated_at: Time.current) if session.updated_at < 1.day.ago
+    end
   end
 
   def request_authentication
@@ -59,7 +61,10 @@ module Authentication
   end
 
   def start_new_session_for(user)
-    user.sessions.find_or_create_by!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do
+    return_to = session[:return_to_after_authenticating]
+    reset_session
+    session[:return_to_after_authenticating] = return_to if return_to.present?
+    user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do
       Current.session = it
       cookies.signed.permanent[:session_id] = {value: it.id, httponly: true, same_site: :lax}
     end

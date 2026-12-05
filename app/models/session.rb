@@ -1,4 +1,6 @@
 class Session < ApplicationRecord
+  TTL = 90.days
+
   belongs_to :user
 end
 

@@ -8,4 +8,16 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal "162.158.1.1", user.sessions.sole.ip_address
   end
+
+  test "touches active session when last activity is over a day old" do
+    user = create(:user)
+    sign_in(user)
+    session = user.sessions.sole
+    session.update_column(:updated_at, 2.days.ago) # rubocop:disable Rails/SkipsModelValidations
+
+    get shots_url
+
+    assert_response :success
+    assert_operator session.reload.updated_at, :>, 1.minute.ago
+  end
 end

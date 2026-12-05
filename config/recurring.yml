@@ -8,6 +8,9 @@ shared_shot_cleanup_job:
 unconfirmed_user_cleanup_job:
   class: UnconfirmedUserCleanupJob
   schedule: "@daily"
+session_cleanup_job:
+  class: SessionCleanupJob
+  schedule: "@daily"
 fill_autocomplete_values_job:
   class: FillAutocompleteValuesJob
   schedule: "@hourly"
