@@ -2,6 +2,11 @@ class CommunityController < ApplicationController
   include Filterable
   include Paginatable
 
+  AUTOCOMPLETE_FILTERS = ([:user] + Filterable::FILTERS.keys).freeze
+
+  rate_limit to: 30, within: 1.minute, name: "community-banner", only: :banner
+  rate_limit to: 60, within: 1.minute, name: "community-autocomplete", only: :autocomplete
+
   def index
     if params[:commit] || Current.user.blank? || Current.user.premium?
       load_shots
@@ -20,13 +25,13 @@ class CommunityController < ApplicationController
 
   def banner
     load_shots
-    @premium_count = Rails.cache.fetch("premium_count/#{@shots.to_sql}", expires_in: 1.hour) { @shots.premium.count }
+    @premium_count = Rails.cache.fetch("premium_count/#{Digest::SHA256.hexdigest(@shots.to_sql)}", expires_in: 1.hour) { @shots.premium.count }
   end
 
   def autocomplete
-    return head :not_found if params[:filter].blank?
+    @filter = params[:filter].to_s.to_sym
+    return head :not_found unless AUTOCOMPLETE_FILTERS.include?(@filter)
 
-    @filter = params[:filter].to_sym
     @values = values_for_query(@filter, params[:q])
 
     respond_to do |format|
@@ -67,17 +72,26 @@ class CommunityController < ApplicationController
   end
 
   def values_for_query(filter, query)
-    return [] if query.blank?
+    return [] if query.blank? || query.length > 100
 
-    query_parts = query.split(/\s+/).map { Regexp.escape(it) }
-    rquery = /#{query_parts.join(".*")}/i
+    query_parts = query.downcase.split
     values = unique_values_for(filter)
     return [] if values.blank?
 
     if filter == :user
-      values.select { it.display_name =~ rquery }
+      values.select { matches_query?(it.display_name, query_parts) }
     else
-      values.grep(rquery)
+      values.select { matches_query?(it, query_parts) }
+    end
+  end
+
+  def matches_query?(text, query_parts)
+    haystack = text.to_s.downcase
+    index = 0
+    query_parts.all? do |part|
+      found = haystack.index(part, index)
+      index = found + part.length if found
+      found
     end
   end
 

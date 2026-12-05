@@ -39,6 +39,23 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
     assert_select "li[role=option][data-autocomplete-value='#{user.id}']", text: /Zebra Brewer/
   end
 
+  test "autocomplete rejects unknown filters" do
+    get autocomplete_community_index_url(filter: :secret_key, q: "a")
+
+    assert_response :not_found
+  end
+
+  test "index banner turbo frame ignores routing override params" do
+    get "/community?script_name=%2Fprofile%2Freset_chart_settings%3F&only_path=false&host=evil.example&bean_brand=April"
+
+    assert_response :success
+    frame = css_select("turbo-frame#banner[src]").first
+    assert_not_nil frame
+    assert frame["src"].start_with?("/community/banner?")
+    assert_not_includes frame["src"], "evil.example"
+    assert_not_includes frame["src"], "reset_chart_settings"
+  end
+
   test "index renders HTML search with wildcard accept" do
     shot = create(:shot, public: true)
 

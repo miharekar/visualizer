@@ -3,6 +3,8 @@ class ShotsController < ApplicationController
   include Paginatable
   include Shots::Editing
 
+  MAX_UPLOAD_FILES = 30
+
   before_action :require_authentication, except: %i[show compare share beanconqueror]
   before_action :load_shot, only: %i[show compare share beanconqueror]
   before_action :create_shared_shot, only: %i[share beanconqueror]
@@ -133,7 +135,13 @@ class ShotsController < ApplicationController
 
   def upload_files
     files = Array(params[:files])
-    shots = files.map { |file| Shot.from_file(Current.user, file.read) }
+    raise Parsers::Base::InvalidFile, "You can upload up to #{MAX_UPLOAD_FILES} files at once." if files.size > MAX_UPLOAD_FILES
+
+    shots = files.map do |file|
+      raise Parsers::Base::InvalidFile, "File is too large. The limit is #{ActiveSupport::NumberHelper.number_to_human_size(Parsers::Base::MAX_FILE_SIZE)}." if file.respond_to?(:size) && file.size > Parsers::Base::MAX_FILE_SIZE
+
+      Shot.from_file(Current.user, file.read)
+    end
 
     if shots.all?(&:save)
       flash[:notice] = "#{"Shot".pluralize(shots.count)} successfully uploaded."
@@ -147,7 +155,8 @@ class ShotsController < ApplicationController
   rescue Parsers::Base::InvalidFile => e
     flash[:alert] = {heading: "Could not save the provided #{"file".pluralize(files.count)}", text: e.message}
   rescue StandardError => e
-    flash[:alert] = "Something went wrong: #{e.message}"
+    Appsignal.report_error(e)
+    flash[:alert] = "Something went wrong while uploading your file."
   ensure
     if params.key?(:drag)
       head(flash[:alert] ? :unprocessable_content : :ok)

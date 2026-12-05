@@ -33,4 +33,17 @@ class CanonicalControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, matching_coffee_bag.name
     assert_not_includes response.body, "Kenya Kangocho"
   end
+
+  test "autocomplete escapes LIKE wildcards" do
+    roaster = CanonicalRoaster.create!(name: "Ritual")
+    coffee_bag = CanonicalCoffeeBag.create!(name: "Ethiopia Aricha", canonical_roaster: roaster)
+
+    get autocomplete_coffee_bags_canonical_index_url, params: {q: "%%%"}
+    assert_response :success
+    assert_not_includes response.body, coffee_bag.name
+
+    get autocomplete_roasters_canonical_index_url, params: {q: "%"}
+    assert_response :success
+    assert_not_includes response.body, roaster.name
+  end
 end

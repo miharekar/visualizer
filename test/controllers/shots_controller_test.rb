@@ -525,6 +525,19 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_includes flash[:alert].to_json, "The limit is 10 MB"
   end
 
+  test "uploads over the file count limit are rejected" do
+    files = (ShotsController::MAX_UPLOAD_FILES + 1).times.map do
+      Rack::Test::UploadedFile.new(StringIO.new("{}"), "application/json", original_filename: "shot.json")
+    end
+
+    assert_no_difference "Shot.count" do
+      post shots_url, params: {files:}
+    end
+
+    assert_redirected_to shots_url(format: :html)
+    assert_includes flash[:alert].to_json, "up to #{ShotsController::MAX_UPLOAD_FILES} files"
+  end
+
   test "free users can search shots and filter by date and enjoyment" do
     @user.update!(premium_expires_at: nil, timezone: "Tokyo")
     match = create(:shot, user: @user, profile_title: "Blooming Gesha", espresso_enjoyment: 80, start_time: Time.utc(2026, 9, 29, 20))

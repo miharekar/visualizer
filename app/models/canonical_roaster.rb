@@ -8,7 +8,7 @@ class CanonicalRoaster < ApplicationRecord
 
     scope = all
     words.each do |word|
-      scope = scope.where("unaccent(canonical_roasters.name) ILIKE unaccent(?)", "%#{word}%")
+      scope = scope.where("unaccent(canonical_roasters.name) ILIKE unaccent(?)", "%#{sanitize_sql_like(word)}%")
     end
     scope
   end

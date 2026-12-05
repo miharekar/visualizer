@@ -14,8 +14,9 @@ class CanonicalCoffeeBag < ApplicationRecord
 
     scope = includes(:canonical_roaster).references(:canonical_roaster)
     words.each do |word|
-      scope = scope.where("unaccent(canonical_roasters.name) ILIKE unaccent(?)", "%#{word}%")
-        .or(scope.where("unaccent(canonical_coffee_bags.name) ILIKE unaccent(?)", "%#{word}%"))
+      pattern = "%#{sanitize_sql_like(word)}%"
+      scope = scope.where("unaccent(canonical_roasters.name) ILIKE unaccent(?)", pattern)
+        .or(scope.where("unaccent(canonical_coffee_bags.name) ILIKE unaccent(?)", pattern))
     end
     scope
   end
