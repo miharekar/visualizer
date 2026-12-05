@@ -37,6 +37,7 @@ shot_data_development:
   secret_access_key: <%= Rails.application.credentials.dig(:r2, :secret_access_key) %>
   bucket: visualizer-shot-data-development
   region: auto
+  http_idle_timeout: 300
   request_checksum_calculation: when_required
   response_checksum_validation: when_required
 
@@ -47,5 +48,6 @@ shot_data_production:
   secret_access_key: <%= Rails.application.credentials.dig(:r2, :secret_access_key) %>
   bucket: visualizer-shot-data
   region: auto
+  http_idle_timeout: 300
   request_checksum_calculation: when_required
   response_checksum_validation: when_required
