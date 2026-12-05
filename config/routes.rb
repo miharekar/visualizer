@@ -117,7 +117,7 @@ Rails.application.routes.draw do
 
   resource :profile, only: %i[edit update] do
     resource :journal_columns, only: :update
-    get :reset_chart_settings
+    delete :reset_chart_settings
     delete :disconnect_airtable
   end
 

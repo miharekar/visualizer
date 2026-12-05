@@ -67,6 +67,15 @@ class LemonSqueezyWebhookHandlerTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::RecordInvalid) { with_lemon_squeezy { handler_for("subscription_updated").handle } }
   end
 
+  test "missing signature raises SignatureVerificationError" do
+    request = ActionDispatch::TestRequest.create
+    request.env["RAW_POST_DATA"] = "{}"
+
+    with_credentials(lemon_squeezy: {webhook_secret: "secret"}) do
+      assert_raises(LemonSqueezy::SignatureVerificationError) { LemonSqueezyWebhookHandler.new(request) }
+    end
+  end
+
   test "ignores events that are not handled" do
     assert_nil handler_for("update_premium_expiry").handle
     assert_nil handler_for("sleep").handle

@@ -14,10 +14,7 @@ class LemonSqueezyWebhookHandler
 
   def initialize(request)
     payload = request.body.read
-    signature = request.headers["X-Signature"]
-    secret = Rails.application.credentials.lemon_squeezy&.webhook_secret
-    digest = OpenSSL::HMAC.hexdigest("SHA256", secret, payload)
-    raise LemonSqueezy::SignatureVerificationError unless ActiveSupport::SecurityUtils.secure_compare(digest, signature)
+    raise LemonSqueezy::SignatureVerificationError unless valid_signature?(payload, request.headers["X-Signature"])
 
     @payload = JSON.parse(payload)
   end
@@ -69,5 +66,13 @@ class LemonSqueezyWebhookHandler
 
   def custom_data_user_id
     payload.dig("meta", "custom_data", "user_id")
+  end
+
+  def valid_signature?(payload, signature)
+    secret = Rails.application.credentials.lemon_squeezy&.webhook_secret
+    return false if secret.blank? || signature.blank?
+
+    digest = OpenSSL::HMAC.hexdigest("SHA256", secret, payload)
+    ActiveSupport::SecurityUtils.secure_compare(digest, signature)
   end
 end

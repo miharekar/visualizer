@@ -20,7 +20,7 @@ class ProfilesController < ApplicationController
   def reset_chart_settings
     @profile.update(chart_settings: nil)
     flash[:notice] = "Chart settings were reset to default."
-    redirect_to edit_profile_path
+    redirect_to edit_profile_path, status: :see_other
   end
 
   def disconnect_airtable

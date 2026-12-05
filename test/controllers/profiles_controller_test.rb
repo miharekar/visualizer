@@ -86,6 +86,15 @@ class ProfilesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Central Time (US & Canada)", @user.reload.timezone
   end
 
+  test "reset_chart_settings requires DELETE and clears settings" do
+    @user.update!(premium_expires_at: 1.week.from_now, chart_settings: {"espresso_pressure" => {"color" => "#000000"}})
+
+    delete reset_chart_settings_profile_url
+
+    assert_redirected_to edit_profile_url
+    assert_nil @user.reload.chart_settings
+  end
+
   private
 
   def invalid_params

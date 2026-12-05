@@ -163,7 +163,7 @@
             <div class="col-span-3 hidden sm:block">
               <div class="flex items-center">
                 <h3 class="font-medium text-neutral-700 dark:text-neutral-300">Chart Settings</h3>
-                <%= link_to "Reset to Default", reset_chart_settings_profile_path, class: "ml-4 cursor-pointer bg-white dark:bg-neutral-800 py-2 px-3 border border-neutral-300 dark:border-neutral-600 rounded-md shadow-sm text-sm leading-4 font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-terracotta-500 dark:ring-offset-black" %>
+                <%= link_to "Reset to Default", reset_chart_settings_profile_path, data: {turbo_method: :delete}, class: "ml-4 cursor-pointer bg-white dark:bg-neutral-800 py-2 px-3 border border-neutral-300 dark:border-neutral-600 rounded-md shadow-sm text-sm leading-4 font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-terracotta-500 dark:ring-offset-black" %>
               </div>
               <% chart_settings = ChartSettings.new(profile) %>
               <% ChartSettings::DEFAULT.each_key do |label| %>

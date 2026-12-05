@@ -1,4 +1,6 @@
 class PushSubscriptionsController < ApplicationController
+  before_action :require_authentication
+
   rescue_from(ActiveRecord::RecordInvalid) { head :unprocessable_content }
 
   def create

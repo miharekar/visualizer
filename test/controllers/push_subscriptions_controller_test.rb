@@ -7,6 +7,14 @@ class PushSubscriptionsControllerTest < ActionDispatch::IntegrationTest
     sign_in(@user)
   end
 
+  test "create requires authentication" do
+    delete session_url
+
+    post push_subscriptions_url, params: params("https://fcm.googleapis.com/fcm/send/abc"), as: :json
+
+    assert_redirected_to new_session_url
+  end
+
   test "create saves a push service endpoint" do
     post push_subscriptions_url, params: params("https://fcm.googleapis.com/fcm/send/abc"), as: :json
 
