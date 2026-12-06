@@ -42,6 +42,10 @@ module ApplicationHelper
     7
   end
 
+  def bold_shot_count(count)
+    tag.strong(pluralize(number_with_delimiter(count), "shot"))
+  end
+
   def local_datetime_tag(datetime, style: :datetime, **attributes)
     tag.time(datetime.to_date.to_fs(:long), datetime: datetime.iso8601, data: {local_time_target: style})
   end

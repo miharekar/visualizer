@@ -601,4 +601,58 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: /Your bar is\s+open/, count: 0
     assert_includes response.body, "No shots found"
   end
+
+  test "index says no shots found when a free user's search matches nothing despite hidden older shots" do
+    user = create(:user)
+    create(:shot, user:)
+    create(:shot, user:, created_at: 2.months.ago)
+    sign_in(user)
+
+    get shots_url(q: "zzz-no-such-shot")
+
+    assert_response :success
+    assert_includes response.body, "No shots found"
+    assert_select "h2", text: /Your older shots are\s+waiting/, count: 0
+  end
+
+  test "index tells a free user their older shots are waiting" do
+    user = create(:user)
+    create(:shot, user:, created_at: 2.months.ago)
+    sign_in(user)
+
+    get shots_url
+
+    assert_response :success
+    assert_select "h2", text: /Your older shots are\s+waiting/
+    assert_select "strong", text: "1 shot"
+    assert_includes response.body, "from over a month ago is safe"
+    assert_select "main h2 ~ p span.whitespace-nowrap", text: "7-day"
+    assert_select "h2", text: /Your bar is\s+open/, count: 0
+  end
+
+  test "index uses the plural when a free user has several older shots hidden" do
+    user = create(:user)
+    2.times { create(:shot, user:, created_at: 2.months.ago) }
+    sign_in(user)
+
+    get shots_url
+
+    assert_response :success
+    assert_select "strong", text: "2 shots"
+    assert_includes response.body, "from over a month ago are safe"
+    assert_select "strong", text: /uploaded over a month ago are hidden/, count: 0
+  end
+
+  test "index keeps the premium banner when a free user has recent shots and older ones hidden" do
+    user = create(:user)
+    create(:shot, user:)
+    2.times { create(:shot, user:, created_at: 2.months.ago) }
+    sign_in(user)
+
+    get shots_url
+
+    assert_response :success
+    assert_select "strong", text: /uploaded over a month ago are hidden/
+    assert_select "h2", text: /Your older shots are\s+waiting/, count: 0
+  end
 end

@@ -2,7 +2,10 @@
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <%= render "yearly_brew_promo" %>
 <%= render "shared/payment_banner" %>
-<%= render "shared/premium_banner", count: @premium_count %>
+<% older_shots_hidden = @shots.none? && @premium_count.to_i > 0 && Current.user.shots.non_premium.none? %>
+<% unless older_shots_hidden %>
+  <%= render "shared/premium_banner", count: @premium_count %>
+<% end %>
 <%= render "shared/migration_banner" %>
 <%= render "shared/pull_refresh" %>
 <div class="mx-auto flex max-w-7xl flex-col sm:px-6 lg:px-8" data-controller="panel upload-drop" data-upload-drop-upload-outlet="#shot-upload-form">
@@ -23,16 +26,17 @@
       </div>
     </div>
     <%= render partial: "shared/cursor_loader", locals: { cursor: @cursor, path: shots_path(params.permit(:q, :min_enjoyment, :max_enjoyment, :coffee_bag, :tags, :start_date).reject { |_, v| v.blank? }.merge(@cursor || {}).merge(format: :turbo_stream)) } %>
-  <% elsif !first_visit %>
-    <% if @premium_count.to_i > 0 %>
-      <div class="my-8 px-6 text-center text-neutral-500 sm:px-8">
-        Consider <%= link_to("upgrading", premium_index_path, class: "standard-link text-terracotta-600") %> to see your old shots.
-      </div>
-    <% else %>
-      <div class="my-8 px-6 text-center text-neutral-500 sm:px-8">
-        No shots found 😢
-      </div>
+  <% elsif older_shots_hidden %>
+    <%= render "shared/empty_state",
+      eyebrow: "Premium",
+      title: "Your older shots are waiting",
+      body: safe_join([bold_shot_count(@premium_count), " from over a month ago #{@premium_count == 1 ? "is" : "are"} safe, just hidden on the free plan. Start the ", tag.span("#{free_trial_days}-day", class: "whitespace-nowrap"), " free trial to see them all."]) do %>
+      <%= link_to "Start your free trial", premium_index_path, class: "button-terracotta px-4 py-2" %>
     <% end %>
+  <% elsif !first_visit %>
+    <div class="my-8 px-6 text-center text-neutral-500 sm:px-8">
+      No shots found 😢
+    </div>
   <% end %>
 </div>
 <%= turbo_stream_from Current.user, :shots, id: "shots_live_stream" %>

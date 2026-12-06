@@ -69,4 +69,61 @@ class PeopleControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :not_found
   end
+
+  test "show tells viewers a user's older shots are hidden" do
+    user = create(:user, :public)
+    create(:shot, user:, public: true, created_at: 2.months.ago)
+
+    get person_url(user.slug)
+
+    assert_response :success
+    assert_select "h2", text: /Older shots are\s+hidden/
+    assert_select "strong", text: "1 shot"
+    assert_select "main h2 ~ p", text: /\A#{Regexp.escape(user.display_name)} has 1 shot/
+  end
+
+  test "show says no shots yet for a user without any shots" do
+    user = create(:user, :public)
+
+    get person_url(user.slug)
+
+    assert_response :success
+    assert_includes response.body, "No shots yet"
+    assert_select "h2", text: /Older shots are\s+hidden/, count: 0
+  end
+
+  test "show escapes the display name in the older shots card" do
+    user = create(:user, :public, name: "<img src=x onerror=alert(1)>")
+    create(:shot, user:, public: true, created_at: 2.months.ago)
+
+    get person_url(user.slug)
+
+    assert_response :success
+    assert_select "main h2 ~ p", text: /\A<img src=x onerror=alert\(1\)> has 1 shot/
+    assert_select "img[src=x]", count: 0
+    assert_select "main h2 ~ p span.whitespace-nowrap", text: "7-day"
+  end
+
+  test "show replaces the premium banner with the card when only older shots are hidden" do
+    user = create(:user, :public)
+    2.times { create(:shot, user:, public: true, created_at: 2.months.ago) }
+
+    get person_url(user.slug)
+
+    assert_response :success
+    assert_select "h2", text: /Older shots are\s+hidden/
+    assert_select "strong", text: /shots uploaded over a month ago are hidden/, count: 0
+  end
+
+  test "show keeps the premium banner when recent shots are visible" do
+    user = create(:user, :public)
+    create(:shot, user:, public: true)
+    2.times { create(:shot, user:, public: true, created_at: 2.months.ago) }
+
+    get person_url(user.slug)
+
+    assert_response :success
+    assert_select "strong", text: /shots uploaded over a month ago are hidden/
+    assert_select "h2", text: /Older shots are\s+hidden/, count: 0
+  end
 end

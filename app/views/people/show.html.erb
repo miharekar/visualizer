@@ -1,6 +1,8 @@
 <% content_for(:html_title) { "Visualizer | #{@user.display_name}" } %>
 <% content_for(:head) { auto_discovery_link_tag :rss, feed_person_url(@user, format: :rss) } %>
-<%= render "shared/premium_banner", count: @premium_count %>
+<% if @shots.any? %>
+  <%= render "shared/premium_banner", count: @premium_count %>
+<% end %>
 <div class="bg-white shadow dark:bg-neutral-900">
   <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-6 sm:px-6 lg:px-8">
     <h1 class="flex text-2xl leading-tight font-bold text-neutral-900 sm:text-3xl dark:text-neutral-100">
@@ -30,13 +32,16 @@
       </div>
     </div>
     <%= render partial: "shared/cursor_loader", locals: { cursor: @cursor, path: person_path(@user.slug, **(@cursor || {}), format: :turbo_stream) } %>
+  <% elsif @premium_count.to_i > 0 %>
+    <%= render "shared/empty_state",
+      eyebrow: "Premium",
+      title: "Older shots are hidden",
+      body: safe_join([@user.display_name, " has ", bold_shot_count(@premium_count), " from over a month ago. Start the ", tag.span("#{free_trial_days}-day", class: "whitespace-nowrap"), " free trial to see them all."]) do %>
+      <%= link_to "Start your free trial", premium_index_path, class: "button-terracotta px-4 py-2" %>
+    <% end %>
   <% else %>
     <div class="my-8 px-6 text-center text-neutral-500 sm:px-8">
-      <% if @premium_count.to_i > 0 %>
-        Consider <%= link_to("upgrading", premium_index_path, class: "standard-link text-terracotta-600") %> to see old shots.
-      <% else %>
-        No shots yet 😢
-      <% end %>
+      No shots yet 😢
     </div>
   <% end %>
 </div>
