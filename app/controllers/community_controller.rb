@@ -26,7 +26,7 @@ class CommunityController < ApplicationController
   end
 
   def banner
-    load_shots
+    load_shots(Shot.visible)
     @premium_count = Rails.cache.fetch("premium_count/#{Digest::SHA256.hexdigest(@shots.to_sql)}", expires_in: 1.hour) { @shots.premium.count }
   end
 
@@ -61,8 +61,8 @@ class CommunityController < ApplicationController
     params[:commit].nil? && Current.user.present? && !Current.user.premium?
   end
 
-  def load_shots
-    @shots = Shot.visible_or_owned_by_id(Current.user&.id).includes(:user).with_attached_image
+  def load_shots(scope = Shot.visible_or_owned_by_id(Current.user&.id))
+    @shots = scope.includes(:user).with_attached_image
     apply_standard_filters_to_shots
 
     find_user_by_name if params[:user].present? && params[:user_id].blank?

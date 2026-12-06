@@ -131,6 +131,32 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: /everyone\s+brewing/, count: 0
   end
 
+  test "banner shares one cached count across users and counts only public shots" do
+    original = Rails.cache
+    old = 2.months.ago
+    create(:shot, public: true, created_at: old)
+    create(:shot, public: true, created_at: old)
+    users = 3.times.map { create(:user) }
+    users.each { create(:shot, user: it, public: false, created_at: old) }
+    counts = []
+    callback = ->(*, payload) { counts << payload[:sql] if payload[:sql].match?(/SELECT COUNT.*FROM "shots"/i) }
+
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+      users.each do |user|
+        sign_in(user)
+        get banner_community_index_url(commit: "Search")
+
+        assert_response :success
+        assert_select "strong", text: "2 shots uploaded over a month ago are hidden."
+      end
+    end
+
+    assert_equal 1, counts.size
+  ensure
+    Rails.cache = original
+  end
+
   test "index does not prompt a premium user" do
     sign_in(create(:user, :premium))
 
