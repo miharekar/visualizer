@@ -71,4 +71,23 @@ class UnconfirmedUserTest < ActionDispatch::IntegrationTest
       ConfirmationsMailer.confirm(@user).deliver_now
     end
   end
+
+  test "confirmation page links to resend the email" do
+    sign_in(@user)
+    get shots_url
+
+    assert_select "form[action='#{confirmations_path}'][method='post'] button", text: "Resend confirmation email"
+    assert_select "a[href='#{session_path}'][data-turbo-method='delete']", text: "Sign out"
+    assert_select "main h2 ~ p strong", text: @user.email
+  end
+
+  test "confirmation page escapes the email" do
+    user = create(:user, :unconfirmed, email: "<b>x</b>@example.com")
+    sign_in(user)
+
+    get shots_url
+
+    assert_select "main h2 ~ p strong", text: "<b>x</b>@example.com"
+    assert_select "main h2 ~ p b", count: 0
+  end
 end
