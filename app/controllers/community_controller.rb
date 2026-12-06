@@ -7,13 +7,15 @@ class CommunityController < ApplicationController
   rate_limit to: 30, within: 1.minute, name: "community-banner", only: :banner
   rate_limit to: 60, within: 1.minute, name: "community-autocomplete", only: :autocomplete
 
+  helper_method :awaiting_search?
+
   def index
-    if params[:commit] || Current.user.blank? || Current.user.premium?
+    if awaiting_search?
+      @shots = []
+    else
       load_shots
       @shots = @shots.non_premium unless Current.user&.premium?
       @shots, @cursor = paginate_with_cursor(@shots.for_list, by: :start_time)
-    else
-      @shots = []
     end
 
     respond_to do |format|
@@ -54,6 +56,10 @@ class CommunityController < ApplicationController
   end
 
   private
+
+  def awaiting_search?
+    params[:commit].nil? && Current.user.present? && !Current.user.premium?
+  end
 
   def load_shots
     @shots = Shot.visible_or_owned_by_id(Current.user&.id).includes(:user).with_attached_image

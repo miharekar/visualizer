@@ -111,4 +111,33 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
       assert_select "[src]", count: 0
     end
   end
+
+  test "index prompts a free signed-in user to search" do
+    sign_in(create(:user))
+
+    get community_index_url
+
+    assert_response :success
+    assert_select "h2", text: /What's everyone\s+brewing\?/
+  end
+
+  test "index shows no shots found after a free user searches" do
+    sign_in(create(:user))
+
+    get community_index_url(commit: "Search", profile_title: "zzz-no-such-profile")
+
+    assert_response :success
+    assert_includes response.body, "No shots found"
+    assert_select "h2", text: /everyone\s+brewing/, count: 0
+  end
+
+  test "index does not prompt a premium user" do
+    sign_in(create(:user, :premium))
+
+    get community_index_url
+
+    assert_response :success
+    assert_select "h2", text: /everyone\s+brewing/, count: 0
+    assert_includes response.body, "No shots found"
+  end
 end

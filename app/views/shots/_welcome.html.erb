@@ -1,0 +1,19 @@
+<%= render "shared/empty_state",
+  eyebrow: "Welcome to Visualizer",
+  title: "Your bar is open",
+  body: "Every shot you add gets its own chart, notes, and side-by-side comparisons. Here's how to get the first one in.",
+  steps: [
+    {title: "Drop your files", text: "Drag .shot, .json or .csv files anywhere on this page, or pick them in the box below."},
+    {title: "Connect your app", text: "Decent, Beanconqueror, GaggiMate and Gaggiuino Gen 3 upload straight to Visualizer."},
+    {title: "Log one by hand", text: "No machine data? Type in the recipe and how it tasted.", url: new_shot_path},
+    {title: "Peek at the community", text: "See what everyone else is pulling.", url: community_index_path}
+  ] do %>
+  <div class="pt-4 pl-2">
+    <div class="text-terracotta-600 dark:text-terracotta-400 flex size-32 -rotate-12 items-center justify-center rounded-full border-[3px] border-current">
+      <div class="flex size-[6.75rem] flex-col items-center justify-center rounded-full border border-current">
+        <span class="text-[0.7rem] font-bold tracking-[0.25em]">DAY</span>
+        <span class="font-serif text-5xl leading-none font-bold lining-nums">1</span>
+      </div>
+    </div>
+  </div>
+<% end %>

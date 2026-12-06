@@ -43,6 +43,16 @@
       </div>
       <%= render partial: "shared/offset_loader", locals: { offset: @offset, path: coffee_bags_path(params.permit(:roaster_id, :roaster, :coffee).merge(offset: @offset, format: :turbo_stream)) } %>
     </div>
+  <% elsif Current.user.coffee_bags.none? %>
+    <%= render "shared/empty_state",
+      eyebrow: "Coffee management",
+      title: "Stock your shelf",
+      body: "Keep every bag you buy in one place, from roast date to the last shot, and see which ones brew best.",
+      steps: [
+        ({title: "Add a roaster", text: "Every bag belongs to one, so start there.", url: new_roaster_path} if Current.user.roasters.none?),
+        {title: "Add a coffee bag", text: "Paste the shop link, Visualizer fills in the rest.", url: new_coffee_bag_path(roaster_id: params[:roaster_id])},
+        {title: "Link your shots", text: "Pick the bag on each shot to see how it brews over time."}
+      ].compact %>
   <% else %>
     <div class="pt-12 text-center text-neutral-500">
       No coffee bags yet 😢
@@ -51,7 +61,7 @@
           <svg class="-ml-1.5 size-5" viewBox="0 0 20 20" fill="currentColor">
             <path d="M10.75 6.75a.75.75 0 00-1.5 0v2.5h-2.5a.75.75 0 000 1.5h2.5v2.5a.75.75 0 001.5 0v-2.5h2.5a.75.75 0 000-1.5h-2.5v-2.5z" />
           </svg>
-          Add your first Coffee Bag
+          Add a Coffee Bag
         <% end %>
       </div>
     </div>

@@ -53,4 +53,38 @@ class CoffeeBagsControllerTest < ActionDispatch::IntegrationTest
     assert_response :accepted
     assert_equal({"request_id" => "request-id"}, response.parsed_body)
   end
+
+  test "index invites a premium user without bags to stock the shelf" do
+    user = create(:user, :premium)
+    sign_in(user)
+
+    get coffee_bags_url
+
+    assert_response :success
+    assert_select "h2", text: /Stock your\s+shelf/
+    assert_select "a[href='#{new_roaster_path}']", text: /Add a roaster/
+  end
+
+  test "index leaves out the roaster step for a user who already has a roaster" do
+    user = create(:user, :premium)
+    roaster = create(:roaster, user:)
+    sign_in(user)
+
+    get coffee_bags_url(roaster_id: roaster.id)
+
+    assert_response :success
+    assert_select "h2", text: /Stock your\s+shelf/
+    assert_select "a", text: /Add a roaster/, count: 0
+    assert_select "a[href='#{new_coffee_bag_path(roaster_id: roaster.id)}']", text: /Add a coffee bag/
+  end
+
+  test "index keeps the small empty block when the roaster filter matches no bags" do
+    empty_roaster = create(:roaster, user: @user, name: "Empty")
+
+    get coffee_bags_url(roaster_id: empty_roaster.id)
+
+    assert_response :success
+    assert_includes response.body, "No coffee bags yet"
+    assert_select "h2", text: /Stock your\s+shelf/, count: 0
+  end
 end

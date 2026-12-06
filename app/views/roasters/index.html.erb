@@ -30,9 +30,18 @@
         <%= render partial: "roaster", collection: @roasters, cached: true %>
       </div>
     </div>
+  <% elsif Current.user.roasters.none? %>
+    <%= render "shared/empty_state",
+      eyebrow: "Roasters",
+      title: "Who roasts your beans?",
+      body: "Add the roasters you buy from, and their coffees can join your shelf as bags.",
+      steps: [
+        {title: "Add a roaster", text: "Start with whoever roasted the bag you're on now.", url: new_roaster_path},
+        {title: "Then add its coffees as bags", text: "Each bag keeps its roast date, notes and shots together."}
+      ] %>
   <% else %>
     <div class="pt-12 text-center text-neutral-500">
-      No roasters yet 😢
+      No roasters found 😢
     </div>
   <% end %>
 </div>

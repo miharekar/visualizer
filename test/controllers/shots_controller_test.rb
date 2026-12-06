@@ -578,4 +578,27 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
       assert_response :not_acceptable
     end
   end
+
+  test "index welcomes a user with no shots" do
+    user = create(:user)
+    sign_in(user)
+
+    get shots_url
+
+    assert_response :success
+    assert_select "h2", text: /Your bar is\s+open/
+    assert_select "#shot-upload-form"
+    assert_select "a[href='#{new_shot_path}']", text: /Log one by hand/
+    assert_select "span", text: "DAY"
+    assert_includes response.body, "Decent, Beanconqueror, GaggiMate and Gaggiuino Gen 3 upload straight to Visualizer."
+    assert_not_includes response.body, "No shots found"
+  end
+
+  test "index says no shots found when filters match nothing for a user with shots" do
+    get shots_url(q: "zzz-no-such-shot")
+
+    assert_response :success
+    assert_select "h2", text: /Your bar is\s+open/, count: 0
+    assert_includes response.body, "No shots found"
+  end
 end

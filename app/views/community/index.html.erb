@@ -21,6 +21,11 @@
       </div>
     </div>
     <%= render partial: "shared/cursor_loader", locals: { cursor: @cursor, path: community_index_path(community_filter_params.merge(@cursor || {}).merge(commit: "Search", format: :turbo_stream)) } %>
+  <% elsif awaiting_search? %>
+    <%= render "shared/empty_state",
+      eyebrow: "Community",
+      title: "What's everyone brewing?",
+      body: "Pick a filter above, or just hit Search, to see what everyone else is pulling and compare their curves with yours." %>
   <% else %>
     <div class="my-8 px-6 text-center text-neutral-500 sm:px-8">
       No shots found 🤷‍♂️

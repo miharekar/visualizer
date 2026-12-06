@@ -1,0 +1,50 @@
+<% steps = local_assigns.fetch(:steps, []) %>
+<% words = title.split %>
+<% last_word = words.pop %>
+<% extra = capture { yield } %>
+<div class="my-10 px-4 sm:my-14 sm:px-0">
+  <div class="<%= steps.any? ? "grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-16" : "max-w-2xl" %>">
+    <div class="space-y-4 break-words">
+      <p class="text-terracotta-600 dark:text-terracotta-500 text-xs font-semibold tracking-[0.2em] uppercase"><%= eyebrow %></p>
+      <h2 class="font-serif text-4xl font-bold tracking-tight text-neutral-900 sm:text-5xl dark:text-neutral-100">
+        <% if words.any? %>
+          <%= words.join(" ") %>
+        <% end %>
+        <span class="text-terracotta-600 dark:text-terracotta-400 italic"><%= last_word %></span>
+      </h2>
+      <p class="text-base leading-7 text-neutral-600 sm:text-lg dark:text-neutral-400 [&_strong]:font-semibold [&_strong]:text-neutral-900 dark:[&_strong]:text-neutral-100"><%= body %></p>
+      <% if extra.present? %>
+        <div class="pt-2">
+          <%= extra %>
+        </div>
+      <% end %>
+    </div>
+    <% if steps.any? %>
+      <div class="flex flex-col justify-center divide-y divide-neutral-200 dark:divide-neutral-700">
+        <% steps.each_with_index do |step, index| %>
+          <% row = capture do %>
+            <span class="text-terracotta-600 dark:text-terracotta-500 w-10 shrink-0 font-serif text-4xl leading-none font-bold lining-nums"><%= index + 1 %></span>
+            <span class="min-w-0 flex-1">
+              <span class="group-hover:text-terracotta-600 dark:group-hover:text-terracotta-400 block text-lg font-bold text-neutral-900 dark:text-neutral-100"><%= step[:title] %></span>
+              <% if step[:text].present? %>
+                <span class="mt-1 block text-sm leading-6 text-neutral-600 dark:text-neutral-400"><%= step[:text] %></span>
+              <% end %>
+            </span>
+            <% if step[:url] %>
+              <span class="text-terracotta-600 dark:text-terracotta-400 shrink-0 text-xl font-bold transition-transform group-hover:translate-x-1">→</span>
+            <% end %>
+          <% end %>
+          <% if step[:url] %>
+            <%= link_to step[:url], class: "group flex items-center gap-4 py-4 first:pt-0 last:pb-0" do %>
+              <%= row %>
+            <% end %>
+          <% else %>
+            <div class="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
+              <%= row %>
+            </div>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</div>
