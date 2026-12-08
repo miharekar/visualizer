@@ -105,4 +105,43 @@ class ShotsUpdateConcurrencyTest < ActionDispatch::IntegrationTest
     assert_equal "NEW", brewdata.dig("bean", "name")
     assert_equal "9", brewdata.dig("brew", "grind_size")
   end
+
+  test "concurrent re-uploads adding notes do not hit the rich text unique constraint" do
+    content = Rails.root.join("test/files/20210921T085910.shot").read
+    shot = Shot.from_file(@user, content.sub("espresso_notes {Neat.}", "espresso_notes {}"))
+    shot.save!
+    assert_nil shot.rich_text_espresso_notes
+
+    auth = {"HTTP_AUTHORIZATION" => ActionController::HttpAuthentication::Basic.encode_credentials(@user.email, "password")}
+    held = Queue.new
+    release = Queue.new
+    statuses = []
+
+    hold_uploads_of(:hold_upload, held, release) do
+      first = Thread.new do
+        Thread.current[:hold_upload] = true
+        open_session do |session|
+          session.host! "example.com"
+          session.post upload_api_shots_url, headers: auth, params: {file: Rack::Test::UploadedFile.new(StringIO.new(content), "application/octet-stream", original_filename: "file.shot")}
+          statuses << session.response.status
+        end
+      end
+      held.pop
+
+      second = Thread.new do
+        open_session do |session|
+          session.host! "example.com"
+          session.post upload_api_shots_url, headers: auth, params: {file: Rack::Test::UploadedFile.new(StringIO.new(content), "application/octet-stream", original_filename: "file.shot")}
+          statuses << session.response.status
+        end
+      end
+      assert wait_for_blocked_query
+      assert second.alive?
+      release << true
+      [first, second].each(&:join)
+    end
+
+    assert_equal [200, 200], statuses
+    assert_equal "Neat.", shot.reload.espresso_notes.to_plain_text
+  end
 end

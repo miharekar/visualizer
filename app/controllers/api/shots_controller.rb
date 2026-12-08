@@ -64,8 +64,17 @@ module Api
     end
 
     def upload
-      shot = Shot.from_file(Current.user, @file_content)
-      if shot.save
+      retried = false
+      begin
+        shot = Shot.from_file(Current.user, @file_content)
+        saved = shot.save
+      rescue ActiveRecord::RecordNotUnique
+        raise if retried
+
+        retried = true
+        retry
+      end
+      if saved
         render json: {id: shot.id}
       else
         render json: {error: "Could not save the provided file. #{shot.errors.full_messages.join(", ")}"}, status: :unprocessable_content
