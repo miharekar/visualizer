@@ -77,7 +77,7 @@ module Parsers
       shot = existing_shot(user) || Shot.find_or_initialize_by(user:, sha:)
       shot.start_time = start_time
 
-      if shot.valid?
+      if shot.valid?(:parse)
         shot.public = user.public
         shot.profile_title = profile_title
         shot.duration = calculate_duration
@@ -87,7 +87,7 @@ module Parsers
         shot.roast_date = shot.parsed_roast_date&.strftime(user.date_format_string)
       elsif file.start_with?("advanced_shot")
         shot.errors.add(:base, :profile_file, message: "This is a profile file, not a shot file")
-      elsif shot.errors.any? { it.type != :over_daily_limit }
+      else
         self.class.store_failed_file(file)
       end
       shot

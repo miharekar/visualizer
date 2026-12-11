@@ -148,7 +148,7 @@
             <%= link_to "upgrading to Premium", premium_index_path, class: "standard-link font-semibold" %>.
           </p>
         <% end %>
-        <% if @shot.shot_data&.brewdata.present? %>
+        <% if @shot.beanconqueror? && @shot.shot_data&.brewdata.present? %>
           <div class="grid grid-cols-6 gap-6">
             <%= f.fields_for :brewdata, @shot.shot_data do |brewdata| %>
               <% @shot.shot_data.brewdata.each do |group, values| %>

@@ -72,9 +72,9 @@ class Shot
         bean_notes: serialized_note(:bean_notes, format: notes_format),
         barista:,
         metadata: metadata.presence,
-        tags: tags.pluck(:name),
-        roaster_id: coffee_bag&.roaster&.id,
-        coffee_bag_id: coffee_bag&.id
+        tags: tags.loaded? ? tags.map(&:name) : tags.pluck(:name),
+        roaster_id: coffee_bag&.roaster_id,
+        coffee_bag_id:
       }
 
       attributes[:start_time] = start_time unless user&.hide_shot_times

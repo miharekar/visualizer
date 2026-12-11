@@ -327,13 +327,24 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "failed imported edit keeps submitted brewdata including blank values" do
-    imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(brewdata: {"settings" => {"temperature" => "93", "pressure" => "9"}}))
+    imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(brewdata: {"parser" => "Parsers::Beanconqueror", "settings" => {"temperature" => "93", "pressure" => "9"}}))
     patch shot_url(imported), params: {shot: {espresso_enjoyment: "101", brewdata: {"settings/temperature" => "94", "settings/pressure" => ""}}}
     assert_response :unprocessable_content
     assert_select "input[name='shot[brewdata][settings/temperature]'][value='94']"
     assert_select "input[name='shot[brewdata][settings/pressure]'][value='']"
     assert_equal "93", imported.reload.shot_data.brewdata.dig("settings", "temperature")
     assert_equal "9", imported.shot_data.brewdata.dig("settings", "pressure")
+  end
+
+  test "non-beanconqueror edit does not download shot data" do
+    imported = create(:shot, :with_shot_data, user: @user, shot_data: ShotData.new(timeframe: [0, 1], brewdata: {"parser" => "Parsers::DecentTcl"}))
+
+    downloads = count_shot_data_downloads do
+      get edit_shot_url(imported)
+      assert_response :success
+    end
+
+    assert_equal 0, downloads
   end
 
   def stored_brewdata(shot)

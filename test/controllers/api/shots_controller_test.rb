@@ -201,12 +201,16 @@ module Api
       assert_response :success
       assert_not_includes response.parsed_body.keys, "profile_url"
 
-      get api_shot_profile_url(shot), headers: auth_headers(user)
-      assert_response :unprocessable_content
-      assert_equal "Shot does not have a profile", response.parsed_body["error"]
+      downloads = count_shot_data_downloads do
+        get api_shot_profile_url(shot), headers: auth_headers(user)
+        assert_response :unprocessable_content
+        assert_equal "Shot does not have a profile", response.parsed_body["error"]
 
-      get api_shot_profile_url(shot, format: :json), headers: auth_headers(user)
-      assert_response :unprocessable_content
+        get api_shot_profile_url(shot, format: :json), headers: auth_headers(user)
+        assert_response :unprocessable_content
+      end
+
+      assert_equal 0, downloads
 
       shot.update!(shot_data: ShotData.new(profile_fields: {"profile_title" => "Foo", "profile_notes" => "", "advanced_shot" => "{}"}))
       get api_shot_url(shot), headers: auth_headers(user), as: :json
@@ -600,6 +604,33 @@ module Api
       # Verify the shot was created
       shot = Shot.find(json_response["id"])
       assert_equal user.id, shot.user_id
+    end
+
+    test "index with full does not N+1 tags" do
+      user.update!(premium_expires_at: 1.month.from_now)
+      3.times { |i| FactoryBot.create(:shot, user:, tag_list: "tag#{i}") }
+      tag_queries = []
+      callback = ->(*, payload) { tag_queries << payload[:sql] if payload[:sql].include?('FROM "tags"') }
+
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        get api_shots_url(full: 1), headers: auth_headers(user), as: :json
+        assert_response :success
+      end
+
+      assert_equal 1, tag_queries.size
+      assert_equal 3, response.parsed_body["data"].sum { it["tags"].size }
+    end
+
+    test "upload checks daily limit once for non-premium users" do
+      count_queries = []
+      callback = ->(*, payload) { count_queries << payload[:sql] if payload[:sql].include?('SELECT COUNT(*) FROM "shots"') }
+
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        post upload_api_shots_url, headers: auth_headers(user), params: {file: fixture_file_upload(Rails.root.join("test/files/20210921T085910.shot"), "text/plain")}
+        assert_response :success
+      end
+
+      assert_equal 1, count_queries.size
     end
 
     test "upload rejects new shots at daily limit but accepts existing shots" do

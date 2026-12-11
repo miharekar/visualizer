@@ -136,7 +136,8 @@ class Shot < ApplicationRecord
   end
 
   def tag_list
-    tags.pluck(:name).sort.join(",")
+    names = tags.loaded? ? tags.map(&:name) : tags.pluck(:name)
+    names.sort.join(",")
   end
 
   private
