@@ -1,8 +1,8 @@
 <% current_user = defined?(user_override) && Current.user.nil? ? shot.user : Current.user %>
 <% owner = current_user && shot.user == current_user %>
 <% show_start_time = owner || !shot.user&.hide_shot_times? %>
-<% can_edit = allowed_to?(:update?, shot, context: {user: current_user}) %>
-<% can_destroy = allowed_to?(:destroy?, shot, context: {user: current_user}) %>
+<% can_edit = current_user.present? && allowed_to?(:update?, shot, context: {user: current_user}) %>
+<% can_destroy = current_user.present? && allowed_to?(:destroy?, shot, context: {user: current_user}) %>
 <%= tag.div id: dom_id(shot), class: "group" do %>
   <div class="relative flex sm:rounded sm:shadow dark:text-neutral-200 dark:sm:border dark:sm:border-neutral-700 dark:sm:shadow-none">
     <div class="has-checked:bg-oxford-blue-50 has-checked:dark:bg-oxford-blue-800 relative flex min-w-0 grow cursor-pointer p-4 hover:bg-neutral-100/25 sm:gap-x-8 dark:hover:bg-neutral-800/25">
