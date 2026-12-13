@@ -98,7 +98,7 @@ module Api
     end
 
     test "basic auth rejects empty and malformed credentials" do
-      ["", "no-colon", ":", "#{FactoryBot.create(:user).email}:", ":password"].each do |credentials|
+      ["", "no-colon", ":", "#{FactoryBot.create(:user).email}:", ":password", "\xE5nd@example.com:password"].each do |credentials|
         get api_me_url, headers: {"HTTP_AUTHORIZATION" => "Basic #{Base64.strict_encode64(credentials)}"}, as: :json
 
         assert_response :unauthorized, "expected 401 for #{credentials.inspect}"

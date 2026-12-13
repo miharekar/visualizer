@@ -43,6 +43,8 @@ module Api
     end
 
     def basic_auth_user(email, password)
+      return unless email && email.force_encoding(Encoding::UTF_8).valid_encoding?
+
       user = User.find_by(email:)
       return user if user && Rails.cache.exist?(basic_auth_cache_key(user, password))
 
