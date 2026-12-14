@@ -33,6 +33,25 @@ module Parsers
       assert_equal [{value: 15000.0}, {value: 25000.0}], chart.stages
     end
 
+    test "extracts gaggiuino rest api shot with columnar datapoints" do
+      payload = JSON.parse(File.read("test/files/gaggiuino-1020.json"))
+      rows = payload["datapoints"]
+      payload["datapoints"] = rows.first.keys.index_with do |key|
+        rows.map { |point| key == "waterPumped" ? point[key].round : (point[key] * (key == "timeInShot" ? 0.01 : 10)).round }
+      end
+      shot = Shot.from_file(@user, payload.to_json)
+
+      assert shot.valid?
+      assert_equal "Zer0", shot.profile_title
+      assert_equal 279, shot.shot_data.timeframe.size
+      assert_in_delta(0.2, shot.shot_data.timeframe.first)
+      assert_in_delta(42.2, shot.shot_data.timeframe.last)
+      assert_equal 279, shot.shot_data.data["espresso_pressure"].size
+      assert_in_delta(0.3, shot.shot_data.data["espresso_pressure"].first)
+      assert_in_delta(0.7, shot.shot_data.data["espresso_water_dispensed"][42])
+      assert_in_delta(rows.last["shotWeight"], shot.drink_weight.to_f, 0.1)
+    end
+
     test "parses short timestamp as current time" do
       travel_to Time.zone.parse("2026-02-24 10:00:00 UTC") do
         payload = JSON.parse(File.read("test/files/gaggiuino-1020.json"))

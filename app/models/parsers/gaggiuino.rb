@@ -32,6 +32,22 @@ module Parsers
     end
 
     def prepare_data
+      if json["datapoints"].is_a?(Hash)
+        prepare_columnar_data
+      else
+        prepare_row_data
+      end
+    end
+
+    def prepare_columnar_data
+      points = json["datapoints"]
+      @timeframe = points.fetch("timeInShot", []).map { it / 10.0 }
+      DATA_LABELS_MAP.each do |key, label|
+        @data[label] = points.fetch(key, []).map { it && it / 10.0 }
+      end
+    end
+
+    def prepare_row_data
       @timeframe = []
       DATA_LABELS_MAP.each_value { |label| @data[label] = [] }
 
@@ -46,7 +62,7 @@ module Parsers
     end
 
     def set_extra
-      @extra["drink_weight"] = json["datapoints"].last["shotWeight"]
+      @extra["drink_weight"] = @data["espresso_weight"].last
     end
   end
 end
