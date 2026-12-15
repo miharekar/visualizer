@@ -139,4 +139,52 @@ class ParsedShotTest < ActiveSupport::TestCase
 
     assert_nil ShotChart::ParsedShot.new(shot).stage_indices
   end
+
+  test "beanconqueror timestamps parse like Time.strptime" do
+    shot = Shot.from_file(build_stubbed(:user), File.read("test/files/beanconqueror_negative.json"))
+    parsed_shot = ShotChart::ParsedShot.new(shot)
+
+    shot.shot_data.brewdata["brewFlow"].each_value do |samples|
+      samples.each do |sample|
+        assert_equal Time.strptime(sample["timestamp"], "%H:%M:%S.%L").to_f, sample["unix_timestamp"]
+      end
+    end
+    assert_equal "0.0", parsed_shot.timeframe.first
+  end
+
+  test "beanconqueror timestamps past midnight and with other fraction lengths keep their offsets" do
+    shot = Shot.from_file(build_stubbed(:user), File.read("test/files/beanconqueror_real.json"))
+    samples = shot.shot_data.brewdata["brewFlow"]["weight"]
+    samples.first(4).zip(%w[23:59:59.900 00:00:00.100 00:00:00.25 12:00:00.123456]).each { |sample, timestamp| sample["timestamp"] = timestamp }
+
+    ShotChart::ParsedShot.new(shot)
+
+    samples.first(4).each do |sample|
+      assert_equal Time.strptime(sample["timestamp"], "%H:%M:%S.%L").to_f, sample["unix_timestamp"]
+    end
+  end
+
+  {
+    "America/New_York" => [Time.utc(2026, 3, 8, 12), %w[01:59:59.500 03:00:00.250 12:00:00.000]],
+    "America/New_York fall back" => [Time.utc(2026, 11, 1, 12), %w[00:30:00.000 01:30:00.000 02:30:00.000 12:00:00.000]],
+    "Australia/Lord_Howe" => [Time.utc(2026, 10, 4, 0), %w[01:59:00.000 02:30:00.000 12:00:00.000]]
+  }.each do |zone, (now, timestamps)|
+    test "beanconqueror timestamps on a DST day in #{zone} match Time.strptime" do
+      original_zone = ENV["TZ"]
+      ENV["TZ"] = zone.split.first
+      shot = Shot.from_file(build_stubbed(:user), File.read("test/files/beanconqueror_real.json"))
+      samples = shot.shot_data.brewdata["brewFlow"]["weight"]
+      samples.zip(timestamps).each { |sample, timestamp| sample["timestamp"] = timestamp if timestamp }
+
+      travel_to(now) do
+        ShotChart::ParsedShot.new(shot)
+
+        samples.first(timestamps.size).each do |sample|
+          assert_equal Time.strptime(sample["timestamp"], "%H:%M:%S.%L").to_f, sample["unix_timestamp"], "#{zone} #{sample["timestamp"]}"
+        end
+      end
+    ensure
+      ENV["TZ"] = original_zone
+    end
+  end
 end

@@ -7,6 +7,7 @@ class ShotChart
 
     DATA_LABELS_MAP = {"weight" => "espresso_weight", "waterFlow" => "espresso_flow", "waterDispensedFlowSecond" => "espresso_flow", "realtimeFlow" => "espresso_flow_weight", "pressureFlow" => "espresso_pressure", "temperatureFlow" => "espresso_temperature_mix", "waterDispensed" => "espresso_water_dispensed"}.freeze
     DATA_VALUES_MAP = {"weight" => "actual_weight", "waterFlow" => "value", "waterDispensedFlowSecond" => "actual", "realtimeFlow" => "flow_value", "pressureFlow" => "actual_pressure", "temperatureFlow" => "actual_temperature", "waterDispensed" => "actual"}.freeze
+    TIMESTAMP = /\A([01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}\z/
     STAGE_GOAL_LABELS = %w[espresso_pressure_goal espresso_flow_goal espresso_temperature_goal].freeze
 
     attr_reader :shot, :timeframe, :data
@@ -48,9 +49,10 @@ class ShotChart
       relevant_keys = brew_flow.keys.select { |k| brew_flow[k].size > 1 } & DATA_LABELS_MAP.keys
       relevant_keys -= ["waterFlow"] if relevant_keys.include?("waterDispensedFlowSecond")
       @data = DATA_LABELS_MAP.values_at(*relevant_keys).index_with { [] }
+      midnight = todays_midnight_epoch
       brew_flow.each_value do |data|
         data.each do |d|
-          d["unix_timestamp"] = Time.strptime(d["timestamp"], "%H:%M:%S.%L").to_f
+          d["unix_timestamp"] = timestamp_to_f(d["timestamp"], midnight)
         end
       end
       longest = brew_flow.keys.max_by { |l| brew_flow[l].size }
@@ -64,6 +66,22 @@ class ShotChart
           @data[DATA_LABELS_MAP[key]] << (value&.positive? ? value : 0)
         end
       end
+    end
+
+    def timestamp_to_f(timestamp, midnight)
+      if midnight && timestamp.is_a?(String) && TIMESTAMP.match?(timestamp)
+        seconds = midnight + (timestamp[0, 2].to_i * 3600) + (timestamp[3, 2].to_i * 60) + timestamp[6, 2].to_i
+        ((seconds * 1_000_000_000) + (timestamp[9, 3].to_i * 1_000_000)).to_f / 1e9
+      else
+        Time.strptime(timestamp, "%H:%M:%S.%L").to_f
+      end
+    end
+
+    def todays_midnight_epoch
+      now = Time.now.getlocal
+      midnight = Time.local(now.year, now.mon, now.day).to_i
+      tomorrow = now.to_date.next_day
+      midnight if Time.local(tomorrow.year, tomorrow.mon, tomorrow.day).to_i == midnight + 86_400
     end
 
     def stages_from_state_change
