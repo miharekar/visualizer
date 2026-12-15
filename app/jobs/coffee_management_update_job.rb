@@ -35,6 +35,7 @@ class CoffeeManagementUpdateJob < ApplicationJob
       Shot.upsert_all(upsert_attributes, returning: false) # rubocop:disable Rails/SkipsModelValidations
     end
 
+    PopulateDropdownValuesJob.perform_now(user:) if upsert_attributes.any?
     upsert_attributes.pluck(:id)
   end
 

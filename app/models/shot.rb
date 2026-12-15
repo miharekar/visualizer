@@ -37,7 +37,7 @@ class Shot < ApplicationRecord
 
   before_validation :refresh_coffee_bag_fields, if: -> { coffee_bag_id_changed? || canonical_coffee_bag_id_changed? }
   broadcasts_to ->(shot) { [shot.user, :shots] }, inserts_by: :prepend, locals: {user_override: true}
-  after_commit :populate_dropdown_values
+  after_commit :populate_dropdown_values, on: %i[create update]
   after_create_commit :send_web_push_notification
   after_create_commit :send_email_notification
 
@@ -167,7 +167,8 @@ class Shot < ApplicationRecord
   end
 
   def populate_dropdown_values
-    PopulateDropdownValuesJob.perform_later(user:)
+    values = saved_changes.slice(*DropdownValue::VALID_KINDS).transform_values(&:last).compact_blank
+    PopulateDropdownValuesJob.perform_later(user:, values:) if values.any?
   end
 end
 

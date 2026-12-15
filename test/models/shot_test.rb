@@ -196,4 +196,70 @@ class ShotTest < ActiveSupport::TestCase
 
     assert_equal 5, shot.days_frozen
   end
+
+  test "create adds the shot's non-blank dropdown values" do
+    user = create(:user)
+
+    perform_enqueued_jobs(only: PopulateDropdownValuesJob) do
+      create(:shot, user:, grinder_model: "Niche", bean_brand: "Onyx", bean_type: "")
+    end
+
+    assert_equal ["Niche"], DropdownValue.where(user:, kind: "grinder_model").pluck(:value)
+    assert_equal ["Onyx"], DropdownValue.where(user:, kind: "bean_brand").pluck(:value)
+    assert_empty DropdownValue.where(user:, kind: "bean_type")
+  end
+
+  test "changing a dropdown attribute adds its value" do
+    user = create(:user)
+    shot = create(:shot, user:, grinder_model: "Niche")
+
+    perform_enqueued_jobs(only: PopulateDropdownValuesJob) do
+      shot.update!(grinder_model: "Eureka")
+    end
+
+    assert_equal ["Eureka"], DropdownValue.where(user:, kind: "grinder_model").pluck(:value)
+  end
+
+  test "unrelated update does not enqueue a dropdown job" do
+    shot = create(:shot, grinder_model: "Niche")
+
+    assert_no_enqueued_jobs only: PopulateDropdownValuesJob do
+      shot.update!(espresso_enjoyment: 80)
+    end
+  end
+
+  test "create without dropdown values does not enqueue a dropdown job" do
+    assert_no_enqueued_jobs only: PopulateDropdownValuesJob do
+      create(:shot)
+    end
+  end
+
+  test "destroy does not enqueue a dropdown job" do
+    shot = create(:shot, grinder_model: "Niche")
+
+    assert_no_enqueued_jobs only: PopulateDropdownValuesJob do
+      shot.destroy!
+    end
+  end
+
+  test "dropdown values the user hid stay hidden" do
+    user = create(:user)
+    hidden = DropdownValue.create!(user:, kind: "grinder_model", value: "Niche", hidden_at: Time.current)
+
+    perform_enqueued_jobs(only: PopulateDropdownValuesJob) do
+      create(:shot, user:, grinder_model: "Niche")
+    end
+
+    assert_predicate hidden.reload, :hidden_at?
+  end
+
+  test "saving a shot with an over-long grinder model succeeds and still sends the notification" do
+    user = create(:user, :premium, unsubscribed_from: [])
+    shot = build(:shot, user:, grinder_model: "G" * 3000)
+
+    assert_enqueued_jobs 1, only: ActionMailer::MailDeliveryJob do
+      assert shot.save
+    end
+    assert_enqueued_jobs 1, only: PopulateDropdownValuesJob
+  end
 end
