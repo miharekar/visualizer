@@ -3,33 +3,51 @@ class ShotChart
     DATA_LABELS_TO_IGNORE = %w[espresso_resistance espresso_resistance_weight espresso_state_change].freeze
 
     def process_data(parsed_shot, label_suffix: nil)
-      timeframe = parsed_shot.timeframe
-      timeframe_count = timeframe.count
-      timeframe_last = timeframe.last.to_f
-      timeframe_diff = (timeframe_last + timeframe.first.to_f) / timeframe.count.to_f
       to_fahrenheit = user&.wants_fahrenheit?
-      parsed_shot.data.filter_map do |label, data|
+      conversion = temperature_conversion(parsed_shot, to_fahrenheit)
+      series = parsed_shot.data.filter_map do |label, data|
         next if DATA_LABELS_TO_IGNORE.include?(label)
         next if !data.respond_to?(:map) || data.blank?
 
+        [label, data]
+      end
+      times = times_in_milliseconds(parsed_shot.timeframe, series.map { |_label, data| data.size }.max.to_i)
+      series.to_h do |label, data|
         times_10 = label == "espresso_water_dispensed"
-        temperature_label = label.include?("temperature")
+        convert = label.include?("temperature") ? conversion : nil
         data = data.map.with_index do |v, i|
-          t = i < timeframe_count ? timeframe[i] : timeframe_last + ((i - timeframe_count + 1) * timeframe_diff)
           v = v.to_f
           v *= 10 if times_10
-          if temperature_label
-            if to_fahrenheit && !parsed_shot.fahrenheit?
-              v = (v * 9 / 5) + 32
-            elsif !to_fahrenheit && parsed_shot.fahrenheit?
-              v = (v - 32) * 5 / 9
-            end
+          if convert == :to_fahrenheit
+            v = (v * 9 / 5) + 32
+          elsif convert == :to_celsius
+            v = (v - 32) * 5 / 9
           end
           v = nil if v.negative?
-          [t.to_f * 1000, v&.truncate(4)]
+          [times[i], v&.truncate(4)]
         end
         [[label, label_suffix].join, data]
-      end.to_h
+      end
+    end
+
+    private
+
+    def temperature_conversion(parsed_shot, to_fahrenheit)
+      if to_fahrenheit && !parsed_shot.fahrenheit?
+        :to_fahrenheit
+      elsif !to_fahrenheit && parsed_shot.fahrenheit?
+        :to_celsius
+      end
+    end
+
+    def times_in_milliseconds(timeframe, length)
+      timeframe_count = timeframe.count
+      timeframe_last = timeframe.last.to_f
+      timeframe_diff = (timeframe_last + timeframe.first.to_f) / timeframe_count.to_f
+      Array.new(length) do |i|
+        t = i < timeframe_count ? timeframe[i] : timeframe_last + ((i - timeframe_count + 1) * timeframe_diff)
+        t.to_f * 1000
+      end
     end
   end
 end
