@@ -218,19 +218,20 @@ end
 #
 # Indexes
 #
-#  index_shots_on_airtable_id              (airtable_id)
-#  index_shots_on_bean_brand               (bean_brand gin_trgm_ops) USING gin
-#  index_shots_on_bean_notes               (bean_notes gin_trgm_ops) USING gin
-#  index_shots_on_bean_type                (bean_type gin_trgm_ops) USING gin
-#  index_shots_on_canonical_coffee_bag_id  (canonical_coffee_bag_id)
-#  index_shots_on_coffee_bag_id            (coffee_bag_id)
-#  index_shots_on_created_at               (created_at)
-#  index_shots_on_espresso_notes           (espresso_notes gin_trgm_ops) USING gin
-#  index_shots_on_grinder_model            (grinder_model gin_trgm_ops) USING gin
-#  index_shots_on_profile_title            (profile_title gin_trgm_ops) USING gin
-#  index_shots_on_sha                      (sha)
-#  index_shots_on_start_time               (start_time)
-#  index_shots_on_user_id_and_start_time   (user_id,start_time)
+#  index_shots_on_airtable_id                     (airtable_id)
+#  index_shots_on_bean_brand                      (bean_brand gin_trgm_ops) USING gin
+#  index_shots_on_bean_notes                      (bean_notes gin_trgm_ops) USING gin
+#  index_shots_on_bean_type                       (bean_type gin_trgm_ops) USING gin
+#  index_shots_on_canonical_coffee_bag_id         (canonical_coffee_bag_id)
+#  index_shots_on_coffee_bag_id                   (coffee_bag_id)
+#  index_shots_on_created_at                      (created_at)
+#  index_shots_on_espresso_notes                  (espresso_notes gin_trgm_ops) USING gin
+#  index_shots_on_grinder_model                   (grinder_model gin_trgm_ops) USING gin
+#  index_shots_on_profile_title                   (profile_title gin_trgm_ops) USING gin
+#  index_shots_on_sha                             (sha)
+#  index_shots_on_start_time                      (start_time)
+#  index_shots_on_start_time_and_id_where_public  (start_time DESC,id DESC) WHERE public
+#  index_shots_on_user_id_and_start_time          (user_id,start_time)
 #
 # Foreign Keys
 #
