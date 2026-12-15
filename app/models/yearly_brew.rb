@@ -29,11 +29,11 @@ class YearlyBrew
   end
 
   memo_wise def shots_this_year
-    user.shots.where("extract(year from start_time) = ?", target_year(:current))
+    user.shots.where(start_time: utc_year(:current))
   end
 
   memo_wise def shots_past_year
-    user.shots.where("extract(year from start_time) = ?", target_year(:past))
+    user.shots.where(start_time: utc_year(:past))
   end
 
   memo_wise def shots_count(year = :current)
@@ -164,11 +164,11 @@ class YearlyBrew
   end
 
   memo_wise def coffee_bags_added(year = :current)
-    user.coffee_bags.where("extract(year from coffee_bags.created_at) = ?", target_year(year)).count
+    user.coffee_bags.where(created_at: utc_year(year)).count
   end
 
   memo_wise def coffee_bags_archived(year = :current)
-    user.coffee_bags.where("extract(year from coffee_bags.archived_at) = ?", target_year(year)).count
+    user.coffee_bags.where(archived_at: utc_year(year)).count
   end
 
   memo_wise def average_enjoyment_change
@@ -182,6 +182,10 @@ class YearlyBrew
 
   def target_year(year)
     year == :past ? self.year - 1 : self.year
+  end
+
+  def utc_year(year)
+    Time.utc(target_year(year))...Time.utc(target_year(year) + 1)
   end
 
   def shots(year)
