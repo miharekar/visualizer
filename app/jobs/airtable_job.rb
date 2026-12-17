@@ -8,6 +8,14 @@ class AirtableJob < ApplicationJob
       delay_jitter = determine_jitter_for_delay(delay, self.class.retry_jitter)
       wait = delay + delay_jitter + 1.minute
       retry_job(wait:, queue: :low)
+    elsif airtable_error.matches_error_type?("ROW_DOES_NOT_EXIST")
+      ids = airtable_error.messages.filter_map { it[/\brec[A-Za-z0-9]{14}\b/] }
+      if ids.any?
+        AirtableCleanupJob.perform_later(airtable_error.user, ids)
+        retry_job(wait: 1.minute) if executions < 3
+      else
+        Appsignal.report_error(airtable_error)
+      end
     elsif airtable_error.matches_error_type?("TOO_MANY_RECORDS_IN_BASE")
       airtable_error.user.alert_airtable_base_full
     else

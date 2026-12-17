@@ -30,9 +30,7 @@ module Airtable
         end
       end
     rescue Airtable::DataError => e
-      if e.matches_error_type?("ROW_DOES_NOT_EXIST")
-        AirtableCleanupJob.perform_later(user, e.messages.filter_map { |m| m[/rec\S*/, 0] })
-      elsif !retrying && e.matches_error_type?("INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND")
+      if !retrying && e.matches_error_type?("INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND")
         reset_table
         upload_multiple(records, retrying: true)
       else

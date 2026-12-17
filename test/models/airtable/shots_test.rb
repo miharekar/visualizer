@@ -281,6 +281,22 @@ module Airtable
       assert_not_requested(shot_stub)
     end
 
+    test "a deleted roaster queues cleanup without sending a null coffee bag link" do
+      roaster = create(:roaster, user: @user, airtable_id: "rec12345678901234")
+      @shot.update!(coffee_bag: create(:coffee_bag, roaster:))
+      info = @identity.airtable_info
+      stub_request(:patch, "https://api.airtable.com/v0/#{info.base_id}/#{info.tables["Coffee Bags"]["id"]}")
+        .to_return(status: 422, body: {error: {type: "ROW_DOES_NOT_EXIST", message: "Could not find record \"#{roaster.airtable_id}\""}}.to_json)
+      shot_stub = stub_request(:patch, "https://api.airtable.com/v0/#{info.base_id}/#{info.tables["Shots"]["id"]}/#{@shot.airtable_id}")
+
+      assert_enqueued_with(job: AirtableCleanupJob, args: [@user, [roaster.airtable_id]]) do
+        assert_enqueued_with(job: AirtableUploadRecordJob, args: [@shot]) do
+          AirtableUploadRecordJob.perform_now(@shot)
+        end
+      end
+      assert_not_requested(shot_stub)
+    end
+
     test "it deletes in airtable after destroy" do
       perform_enqueued_jobs
 
