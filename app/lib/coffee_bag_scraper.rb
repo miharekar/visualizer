@@ -1,6 +1,8 @@
 require "resolv"
 
 class CoffeeBagScraper
+  class InvalidPage < ArgumentError; end
+
   ALLOWED_PORTS = [80, 443].freeze
   MAX_RESPONSE_BYTES = 2.megabytes
   MAX_CONTENT_LENGTH = 50_000
@@ -54,10 +56,10 @@ class CoffeeBagScraper
   end
 
   def page_content(url, limit = 5)
-    raise ArgumentError, "Too many HTTP redirects" if limit.zero?
+    raise InvalidPage, "Too many HTTP redirects" if limit.zero?
 
     uri = URI.parse(url)
-    raise ArgumentError, "URL must be an HTTP or HTTPS URL" unless uri.is_a?(URI::HTTP) && uri.host.present? && ALLOWED_PORTS.include?(uri.port)
+    raise InvalidPage, "URL must be an HTTP or HTTPS URL" unless uri.is_a?(URI::HTTP) && uri.host.present? && ALLOWED_PORTS.include?(uri.port)
 
     response, body = get_response(uri)
     if response.nil? || is_blocked?(response, body)
@@ -73,7 +75,7 @@ class CoffeeBagScraper
 
   def get_response(uri)
     addresses = Resolv.getaddresses(uri.host)
-    raise ArgumentError, "URL must resolve to a public IP address" if addresses.empty? || addresses.any? { private_address?(it) }
+    raise InvalidPage, "URL must resolve to a public IP address" if addresses.empty? || addresses.any? { private_address?(it) }
 
     Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", ipaddr: addresses.first, open_timeout: 10, read_timeout: 10) do |http|
       http.request_get(uri.request_uri) do |response|
@@ -82,12 +84,12 @@ class CoffeeBagScraper
         body = +""
         response.read_body do |chunk|
           body << chunk
-          raise ArgumentError, "Page is too large to scrape" if body.bytesize > MAX_RESPONSE_BYTES
+          raise InvalidPage, "Page is too large to scrape" if body.bytesize > MAX_RESPONSE_BYTES
         end
         return [response, body]
       end
     end
-  rescue Net::OpenTimeout
+  rescue Net::OpenTimeout, Errno::ENETUNREACH
     nil
   end
 
@@ -99,7 +101,15 @@ class CoffeeBagScraper
 
   def crawlbase_content(url)
     run_step("retrying") do
-      response = SimpleDownloader.new("https://api.crawlbase.com/?token=#{Rails.application.credentials.crawlbase.token}&url=#{CGI.escape(url)}").response
+      retried = false
+      begin
+        response = SimpleDownloader.new("https://api.crawlbase.com/?token=#{Rails.application.credentials.crawlbase.token}&url=#{CGI.escape(url)}").response
+      rescue Net::OpenTimeout, Errno::ENETUNREACH
+        raise if retried
+
+        retried = true
+        retry
+      end
       extract_content(response, response.body.to_s)
     end
   end

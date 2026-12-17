@@ -20,6 +20,22 @@ class CoffeeBagScraperTest < ActiveSupport::TestCase
     end
   end
 
+  test "the job explains a rejected URL to the user" do
+    user = create(:user)
+    assert_broadcast_on(CoffeeBagScraperChannel.broadcasting_for(user), {request_id: "request-id", error: "URL must resolve to a public IP address"}) do
+      CoffeeBagScrapeJob.perform_now(user, "http://127.0.0.1", "request-id")
+    end
+  end
+
+  test "retries a failed Crawlbase connection once" do
+    scraper = CoffeeBagScraper.new(create(:user), "https://93.184.216.34", "request-id")
+    stub = stub_request(:get, %r{https://api.crawlbase.com/}).to_timeout.then.to_return(body: "<p>Beans</p>")
+    with_credentials(crawlbase: {token: "test"}) do
+      assert_equal "Beans", scraper.__send__(:crawlbase_content, scraper.url)
+    end
+    assert_requested stub, times: 2
+  end
+
   test "rejects non-standard ports" do
     scraper = CoffeeBagScraper.new(create(:user), "https://93.184.216.34:8443", "request-id")
 

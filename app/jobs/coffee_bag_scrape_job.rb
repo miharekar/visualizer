@@ -4,8 +4,7 @@ class CoffeeBagScrapeJob < ApplicationJob
 
     data = CoffeeBagScraper.new(user, url, request_id).scrape
     CoffeeBagScraperChannel.broadcast_to(user, {request_id:, data:})
-  rescue ArgumentError => e
-    Appsignal.report_error(e)
+  rescue CoffeeBagScraper::InvalidPage => e
     CoffeeBagScraperChannel.broadcast_to(user, {request_id:, error: e.message})
   rescue StandardError => e
     Appsignal.report_error(e)
