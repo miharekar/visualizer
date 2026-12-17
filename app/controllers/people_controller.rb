@@ -13,12 +13,8 @@ class PeopleController < ApplicationController
     elsif !@user.public
       redirect_to community_index_path, alert: "User #{params[:id]} was not found"
     else
-      @shots = @user.shots
-      unless Current.user&.premium?
-        @premium_count = @shots.premium.count
-        @shots = @shots.non_premium
-      end
-      @shots, @cursor = paginate_with_cursor(@shots.for_list, by: :start_time)
+      @premium_count = Current.access.hidden_profile_shots(@user).count
+      @shots, @cursor = paginate_with_cursor(Current.access.profile_shots(@user).for_list, by: :start_time)
     end
   end
 
@@ -34,7 +30,7 @@ class PeopleController < ApplicationController
     elsif !@user.public
       head :not_found
     else
-      @shots = @user.shots.by_start_time.non_premium.limit(30)
+      @shots = Current.access.profile_shots(@user).by_start_time.limit(30)
       render formats: :rss
     end
   end

@@ -8,7 +8,6 @@ class Shot < ApplicationRecord
   include SanitizedRichText
   include VariableImageAttachment
 
-  DAILY_LIMIT = 30
   TASTING_ASSESSMENT_ATTRIBUTES = %i[fragrance aroma flavor aftertaste acidity bitterness sweetness mouthfeel].freeze
   LIST_ATTRIBUTES = %i[id user_id start_time updated_at profile_title bean_weight drink_weight drink_tds drink_ey espresso_enjoyment barista bean_brand bean_type duration grinder_model grinder_setting].freeze
 
@@ -45,8 +44,6 @@ class Shot < ApplicationRecord
   scope :visible_or_owned_by_id, ->(user_id) { user_id ? visible.or(where(user_id:)) : visible }
   scope :for_list, -> { select(LIST_ATTRIBUTES).includes(:user, :tags, image_attachment: :blob) }
   scope :by_start_time, -> { order(start_time: :desc) }
-  scope :premium, -> { where(created_at: ..1.month.ago) }
-  scope :non_premium, -> { where(created_at: 1.month.ago..) }
   scope :with_notes, -> { with_rich_text_bean_notes_and_embeds.with_rich_text_espresso_notes_and_embeds.with_rich_text_private_notes_and_embeds }
 
   def self.editable_attributes(user)
@@ -108,8 +105,11 @@ class Shot < ApplicationRecord
   end
 
   def related_shots(limit: 15)
-    query = self.class.where(user:).where.not(id:).limit(limit)
-    query = query.non_premium unless Current.user&.premium?
+    return [self] unless user
+
+    access = Current.access
+    scope = user == Current.user ? access.personal_shots : access.profile_shots(user)
+    query = scope.where.not(id:).limit(limit)
     query.where(start_time: start_time..).order(:start_time) + [self] + query.where(start_time: ..start_time).order(start_time: :desc)
   end
 
@@ -147,10 +147,11 @@ class Shot < ApplicationRecord
   end
 
   def daily_limit
-    return if user.premium?
-    return if self.class.where(user_id:).where(created_at: 24.hours.ago..).count < DAILY_LIMIT
+    limit = Access.new(user).daily_uploads
+    return if limit.nil?
+    return if self.class.where(user_id:).where(created_at: 24.hours.ago..).count < limit
 
-    errors.add(:base, :over_daily_limit, message: "You've reached your daily limit of #{DAILY_LIMIT} shots. Please consider upgrading to a premium account.")
+    errors.add(:base, :over_daily_limit, message: "You've reached your daily limit of #{limit} shots. Please consider upgrading to a premium account.")
   end
 
   def send_web_push_notification

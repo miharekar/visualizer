@@ -20,10 +20,6 @@ module ApplicationHelper
     @update_count ||= Update.where("published_at > ?", Current.user.last_read_change || Time.current).count
   end
 
-  def show_premium_banner?
-    Current.user && !Current.user.premium? && Current.user.shots.premium.any?
-  end
-
   def public_image_url(image)
     if image.respond_to?(:variation)
       blob = image.image&.blob

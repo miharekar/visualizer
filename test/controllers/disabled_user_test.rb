@@ -67,7 +67,7 @@ class DisabledUserTest < ActionDispatch::IntegrationTest
     get shot_url(@shot)
     assert_response :success
 
-    get api_shot_url(@shot), as: :json
+    get api_shot_url(@shot, essentials: 1), as: :json
     assert_response :success
 
     code = SharedShot.create!(shot: @shot, user: @user).code

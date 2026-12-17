@@ -6,7 +6,7 @@ class PeopleControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "show paginates without exposing start times" do
-    user = create(:user, :public, hide_shot_times: true)
+    user = create(:user, :public, :premium, hide_shot_times: true)
     shots = 21.times.map { create(:shot, user:, public: true, start_time: (it + 1).minutes.ago) }
 
     get person_url(user.slug, format: :turbo_stream)
@@ -112,7 +112,7 @@ class PeopleControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "h2", text: /Older shots are\s+hidden/
-    assert_select "strong", text: /shots uploaded over a month ago are hidden/, count: 0
+    assert_select "strong", text: /shots uploaded over 24 hours ago are hidden/, count: 0
   end
 
   test "show keeps the premium banner when recent shots are visible" do
@@ -123,7 +123,54 @@ class PeopleControllerTest < ActionDispatch::IntegrationTest
     get person_url(user.slug)
 
     assert_response :success
-    assert_select "strong", text: /shots uploaded over a month ago are hidden/
+    assert_select "strong", text: /shots uploaded over 24 hours ago are hidden/
     assert_select "h2", text: /Older shots are\s+hidden/, count: 0
+  end
+
+  test "show and feed cut off by upload date per tier" do
+    user = create(:user, :public, :premium)
+    recent = create(:shot, user:, public: true, created_at: 1.hour.ago)
+    last_week = create(:shot, user:, public: true, created_at: 7.days.ago)
+    last_month = create(:shot, user:, public: true, created_at: 3.weeks.ago)
+    create(:shot, user:, public: true, created_at: 4.weeks.ago)
+
+    get person_url(user.slug)
+    assert_select "#shot_#{recent.id}"
+    assert_select "#shot_#{last_week.id}", count: 0
+
+    get feed_person_url(user.slug, format: :rss)
+    assert_includes response.body, recent.id
+    assert_not_includes response.body, last_week.id
+
+    sign_in(create(:user))
+    get person_url(user.slug)
+    assert_select "#shot_#{last_week.id}"
+    assert_select "#shot_#{last_month.id}", count: 0
+    assert_select "strong", text: /2 shots uploaded over 2 weeks ago are hidden/
+
+    sign_in(create(:user, :premium))
+    get person_url(user.slug)
+    assert_select "#shot_#{last_month.id}"
+  end
+
+  test "public profile and RSS hide private shots from other users" do
+    owner = create(:user, :public, :premium).reload
+    public_shot = create(:shot, user: owner, public: true)
+    private_shot = create(:shot, user: owner, public: false, created_at: 40.days.ago)
+    create(:shot, user: owner, public: false, created_at: 35.days.ago)
+    assert_not private_shot.reload.public?
+
+    sign_in(create(:user))
+    get person_url(owner.slug)
+    assert_select "#shot_#{public_shot.id}"
+    assert_select "strong", text: /shots (uploaded .* )?are hidden/, count: 0
+
+    sign_in(create(:user, :premium))
+    get person_url(owner.slug)
+    assert_select "#shot_#{private_shot.id}", count: 0
+
+    get feed_person_url(owner.slug, format: :rss)
+    assert_includes response.body, public_shot.id
+    assert_not_includes response.body, private_shot.id
   end
 end

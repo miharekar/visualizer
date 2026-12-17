@@ -7,16 +7,11 @@ class CommunityController < ApplicationController
   rate_limit to: 30, within: 1.minute, name: "community-banner", only: :banner
   rate_limit to: 60, within: 1.minute, name: "community-autocomplete", only: :autocomplete
 
-  helper_method :awaiting_search?
+  before_action :require_search_access, only: %i[index banner autocomplete]
 
   def index
-    if awaiting_search?
-      @shots = []
-    else
-      load_shots
-      @shots = @shots.non_premium unless Current.user&.premium?
-      @shots, @cursor = paginate_with_cursor(@shots.for_list, by: :start_time)
-    end
+    load_shots
+    @shots, @cursor = paginate_with_cursor(@shots.for_list, by: :start_time)
 
     respond_to do |format|
       format.html
@@ -27,7 +22,8 @@ class CommunityController < ApplicationController
 
   def banner
     load_shots(Shot.visible)
-    @premium_count = Rails.cache.fetch("premium_count/#{Digest::SHA256.hexdigest(@shots.to_sql)}", expires_in: 1.hour) { @shots.premium.count }
+    access = Current.access
+    @premium_count = Rails.cache.fetch("premium_count/#{access.tier}/#{Digest::SHA256.hexdigest(@shots.to_sql)}", expires_in: 1.hour) { access.hidden_community_shots(@shots).count }
   end
 
   def autocomplete
@@ -57,11 +53,13 @@ class CommunityController < ApplicationController
 
   private
 
-  def awaiting_search?
-    params[:commit].nil? && Current.user.present? && !Current.user.premium?
+  def require_search_access
+    if !Current.access.community_search && (action_name == "autocomplete" || searching?)
+      action_name == "index" ? request_authentication : head(:unauthorized)
+    end
   end
 
-  def load_shots(scope = Shot.visible_or_owned_by_id(Current.user&.id))
+  def load_shots(scope = Current.access.community_shots)
     @shots = scope.includes(:user).with_attached_image
     apply_standard_filters_to_shots
 

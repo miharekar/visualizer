@@ -2,8 +2,11 @@ class PremiumController < ApplicationController
   before_action :require_authentication, except: [:index]
 
   def index
+    free = Access::TIERS[:free]
+    premium = Access::TIERS[:premium]
     @features = [
-      "Access your complete shot history",
+      "Access your complete shot history, beyond #{free.personal_window.inspect}",
+      "Browse the full community and every public profile, beyond #{free.community_window.inspect}",
       "Dial in faster with an editable Journal of every shot",
       "Track coffee bags and update related shots in one go",
       "Add tags for another layer of organization",
@@ -14,7 +17,8 @@ class PremiumController < ApplicationController
       "Fine-tune shot comparisons with precise timing control",
       "Customize chart colors",
       "Add photos to your shots",
-      "Upload over #{Shot::DAILY_LIMIT} shots per day",
+      "Upload more than #{free.daily_uploads} shots per day",
+      "Build on the API with #{premium.per_minute} requests per minute and no daily read cap",
       "Support Visualizer's development and keep the coffee flowing"
     ]
 

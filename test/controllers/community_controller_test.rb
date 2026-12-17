@@ -18,6 +18,7 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
 
   test "autocomplete directs JSON requests to the API documentation" do
     user = create(:user, public: true, name: "Zebra Brewer")
+    sign_in(create(:user))
 
     get autocomplete_community_index_url(filter: :user, q: user.name, format: :json)
 
@@ -31,6 +32,7 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
 
   test "autocomplete renders HTML for stimulus-autocomplete" do
     user = create(:user, public: true, name: "Zebra Brewer")
+    sign_in(create(:user))
 
     get autocomplete_community_index_url(filter: :user, q: "zebra"), headers: {"Accept" => "*/*", "X-Requested-With" => "XMLHttpRequest"}
 
@@ -40,12 +42,14 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "autocomplete rejects unknown filters" do
+    sign_in(create(:user))
     get autocomplete_community_index_url(filter: :secret_key, q: "a")
 
     assert_response :not_found
   end
 
   test "index banner turbo frame ignores routing override params" do
+    sign_in(create(:user))
     get "/community?script_name=%2Fprofile%2Freset_chart_settings%3F&only_path=false&host=evil.example&bean_brand=April"
 
     assert_response :success
@@ -58,6 +62,7 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
 
   test "index renders HTML search with wildcard accept" do
     shot = create(:shot, public: true)
+    sign_in(create(:user))
 
     get community_index_url(commit: "Search", user_id: shot.user_id), headers: {"Accept" => "*/*"}
 
@@ -69,6 +74,7 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
   test "index filters by values too short for trigram indexes" do
     shot = create(:shot, public: true, profile_title: "lc blooming")
     other_shot = create(:shot, public: true, profile_title: "Default")
+    sign_in(create(:user))
 
     get community_index_url(commit: "Search", profile_title: "LC")
 
@@ -78,9 +84,10 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "index renders Turbo Stream pagination and retains filters" do
-    user = create(:user)
+    user = create(:user, :premium)
     shots = 21.times.map { create(:shot, user:, public: true, start_time: (it + 1).minutes.ago) }
     other_shot = create(:shot, public: true)
+    sign_in(create(:user))
 
     get community_index_url(format: :turbo_stream, commit: "Search", user_id: user.id, before: Paginatable.encrypt_time(Time.current), before_id: SecureRandom.uuid), headers: {"Turbo-Frame" => "cursor"}
 
@@ -112,13 +119,51 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "index prompts a free signed-in user to search" do
+  test "index lists the last 2 weeks for a free user and the last 24 hours for anonymous visitors" do
+    today = create(:shot, public: true)
+    last_week = create(:shot, public: true, created_at: 7.days.ago)
+    last_month = create(:shot, public: true, created_at: 3.weeks.ago)
+
+    get community_index_url
+    assert_response :success
+    assert_select "#shot_#{today.id}"
+    assert_select "#shot_#{last_week.id}", count: 0
+
     sign_in(create(:user))
+    get community_index_url
+    assert_select "#shot_#{today.id}"
+    assert_select "#shot_#{last_week.id}"
+    assert_select "#shot_#{last_month.id}", count: 0
+
+    sign_in(create(:user, :premium))
+    get community_index_url
+    assert_select "#shot_#{last_month.id}"
+  end
+
+  test "index asks anonymous visitors to sign in to search" do
+    get community_index_url(profile_title: "zzz")
+
+    assert_redirected_to new_session_url
+
+    get banner_community_index_url(profile_title: "zzz")
+    assert_response :unauthorized
+
+    get autocomplete_community_index_url(filter: :user, q: "a")
+    assert_response :unauthorized
+  end
+
+  test "community window applies to own private and public shots" do
+    user = create(:user)
+    recent = create(:shot, user:, public: false, created_at: 1.week.ago)
+    old_private = create(:shot, user:, public: false, created_at: 3.weeks.ago)
+    old_public = create(:shot, user:, public: true, created_at: 3.weeks.ago)
+    sign_in(user)
 
     get community_index_url
 
-    assert_response :success
-    assert_select "h2", text: /What's everyone\s+brewing\?/
+    assert_select "#shot_#{recent.id}"
+    assert_select "#shot_#{old_private.id}", count: 0
+    assert_select "#shot_#{old_public.id}", count: 0
   end
 
   test "index shows no shots found after a free user searches" do
@@ -148,11 +193,28 @@ class CommunityControllerTest < ActionDispatch::IntegrationTest
         get banner_community_index_url(commit: "Search")
 
         assert_response :success
-        assert_select "strong", text: "2 shots uploaded over a month ago are hidden."
+        assert_select "strong", text: "2 shots uploaded over 2 weeks ago are hidden."
       end
     end
 
     assert_equal 1, counts.size
+  ensure
+    Rails.cache = original
+  end
+
+  test "banner cache is keyed by tier so a free user never sees the anonymous visitor's count" do
+    original = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+    2.times { create(:shot, public: true, created_at: 3.days.ago) }
+    create(:shot, public: true, created_at: 20.days.ago)
+
+    get banner_community_index_url
+    assert_select "strong", text: "3 shots uploaded over 24 hours ago are hidden."
+
+    sign_in(create(:user))
+    get banner_community_index_url
+    assert_select "strong", text: /3 shots/, count: 0
+    assert_select "strong", text: /uploaded over 2 weeks ago are hidden/, count: 0
   ensure
     Rails.cache = original
   end

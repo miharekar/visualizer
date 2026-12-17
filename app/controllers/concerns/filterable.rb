@@ -8,6 +8,12 @@ module Filterable
     espresso_notes: {}
   }.freeze
 
+  SEARCH_PARAMS = [*FILTERS.keys, :user, :user_id, :tags, :canonical_coffee_bag_id, :start_date, :min_enjoyment, :max_enjoyment].freeze
+
+  def searching?(except: [])
+    (SEARCH_PARAMS - Array(except)).any? { params[it].present? }
+  end
+
   def apply_standard_filters_to_shots
     FILTERS.each do |filter, options|
       next if params[filter].blank?

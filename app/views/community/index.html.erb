@@ -11,7 +11,13 @@
       </h1>
     </div>
   </div>
-  <%= render "filters" %>
+  <% if Current.access.community_search %>
+    <%= render "filters" %>
+  <% else %>
+    <p class="px-4 text-neutral-500 sm:px-0 dark:text-neutral-400">
+      Showing shots uploaded in the last <%= Current.access.community_window.inspect %>. <%= link_to "Sign in or create a free account", new_session_path, class: "standard-link" %> to search the community and see shots from the last <%= Access::TIERS[:free].community_window.inspect %>.
+    </p>
+  <% end %>
   <% if @shots.any? %>
     <div data-controller="modal shot-compare">
       <%= render "shared/modal" %>
@@ -21,11 +27,6 @@
       </div>
     </div>
     <%= render partial: "shared/cursor_loader", locals: { cursor: @cursor, path: community_index_path(community_filter_params.merge(@cursor || {}).merge(commit: "Search", format: :turbo_stream)) } %>
-  <% elsif awaiting_search? %>
-    <%= render "shared/empty_state",
-      eyebrow: "Community",
-      title: "What's everyone brewing?",
-      body: "Pick a filter above, or just hit Search, to see what everyone else is pulling and compare their curves with yours." %>
   <% else %>
     <div class="my-8 px-6 text-center text-neutral-500 sm:px-8">
       No shots found 🤷‍♂️
