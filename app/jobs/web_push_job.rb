@@ -2,7 +2,7 @@ class WebPushJob < ApplicationJob
   CONTACT_EMAIL = "mailto:info@visualizer.coffee".freeze
 
   queue_as :default
-  rescue_from(WebPush::TooManyRequests, WebPush::PushServiceError) { retry_transient_failure }
+  rescue_from(WebPush::TooManyRequests, WebPush::PushServiceError, Net::OpenTimeout) { retry_transient_failure }
 
   def perform(push_subscription, title:, body:, path: "/")
     return push_subscription.destroy unless push_subscription.valid?
