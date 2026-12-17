@@ -8,17 +8,17 @@ class PremiumController < ApplicationController
       "Access your complete shot history",
       "Browse the full history of Community and public profiles",
       "Dial in faster with an editable Journal of every shot",
-      "Track coffee bags and update related shots in one go",
-      "Add tags for another layer of organization",
+      "Track coffee bags and update linked shots in one go",
+      "Organize and filter shots with tags",
       "Keep private notes for your future self",
       "Create custom fields to track what matters to you",
       "Sync your shots, roasters, and coffee bags with Airtable",
-      "Fetch coffee bag details with AI from a link",
+      "Import coffee bag details from a link with AI",
       "Fine-tune shot comparisons with precise timing control",
       "Customize chart colors",
       "Add photos to your shots",
       "Upload as many shots as you like",
-      "Use the API without a daily read limit",
+      "Use the API with higher limits and unlimited daily reads",
       "Support Visualizer's development and keep the coffee flowing"
     ]
     @plan_limits = [
