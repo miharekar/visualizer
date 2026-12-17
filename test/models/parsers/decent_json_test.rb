@@ -160,6 +160,16 @@ module Parsers
       assert_equal 105, shot.shot_data.timeframe.size
     end
 
+    test "keeps telemetry when app metadata is text" do
+      payload = JSON.parse(File.read("test/files/20211019T100744.json"))
+      ["DE1", {"data" => "unknown"}, {"data" => {"settings" => "unknown"}}].each do |app|
+        shot = Shot.from_file(@user, JSON.generate(payload.merge("app" => app)))
+
+        assert_equal payload["elapsed"], shot.shot_data.timeframe
+        assert_nil shot.bean_brand
+      end
+    end
+
     test "handles invalid settings" do
       shot = new_shot("test/files/invalid_settings.json")
       assert shot.valid?

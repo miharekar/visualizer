@@ -29,7 +29,7 @@ module Parsers
 
       @data["espresso_state_change"] = json["state_change"]
 
-      settings = json.dig("app", "data", "settings").presence || {}
+      settings = app_settings
       EXTRA_DATA_CAPTURE.each do |key|
         @extra[key] = settings[key]
       end
@@ -37,6 +37,14 @@ module Parsers
       PROFILE_FIELDS.each do |key|
         @profile_fields[key] = settings[key]
       end
+    end
+
+    private
+
+    def app_settings
+      data = json["app"]["data"] if json["app"].is_a?(Hash)
+      settings = data["settings"] if data.is_a?(Hash)
+      settings.is_a?(Hash) ? settings : {}
     end
   end
 end
