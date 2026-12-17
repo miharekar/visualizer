@@ -5,7 +5,8 @@ class ShotsController < ApplicationController
 
   MAX_UPLOAD_FILES = 30
 
-  before_action :require_authentication, except: %i[show compare share beanconqueror]
+  before_action :require_authentication, except: %i[show compare]
+  before_action :require_compare_access, only: :compare
   before_action :load_shot, only: %i[show compare share beanconqueror]
   before_action :create_shared_shot, only: %i[share beanconqueror]
   before_action :load_users_shot, only: %i[edit update remove_image destroy]
@@ -170,6 +171,10 @@ class ShotsController < ApplicationController
     end
   end
 
+  def require_compare_access
+    request_authentication unless Current.access.compare
+  end
+
   def load_shot
     @shot = Shot.find(params[:id])
   rescue ActiveRecord::RecordNotFound
@@ -185,13 +190,9 @@ class ShotsController < ApplicationController
   def load_users_shots
     return load_journal if journal_view?
 
-    @shots = Current.user.shots.with_attached_image
+    @shots = Current.access.personal_shots.with_attached_image
     @tag_slugs = params[:tags].to_s.split(",")
-
-    unless Current.user.premium?
-      @premium_count = @shots.premium.count
-      @shots = @shots.non_premium
-    end
+    @premium_count = Current.access.hidden_personal_shots.count
     @shots = @shots.search(params[:q], Current.user)
     apply_date_and_enjoyment_filters
     @coffee_bag = Current.user.coffee_bags.find_by(id: params[:coffee_bag]) if params[:coffee_bag].present?
@@ -219,8 +220,7 @@ class ShotsController < ApplicationController
     if @shot.user_id == Current.user.id
       @compare_shots = @related_shots
     else
-      shots = Current.user.shots.by_start_time.limit(15)
-      shots = shots.non_premium unless Current.user.premium?
+      shots = Current.access.personal_shots.by_start_time.limit(15)
       @compare_shots = shots.pluck(:id, :profile_title, :bean_type, :start_time)
     end
   end

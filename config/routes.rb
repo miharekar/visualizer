@@ -68,6 +68,8 @@ Rails.application.routes.draw do
   end
 
   resources :shots do
+    resource :profile, only: :show, module: :shots
+    resource :details, only: :show, module: :shots
     member do
       delete :remove_image
       get :share

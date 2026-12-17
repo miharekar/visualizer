@@ -148,10 +148,73 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     without_profile = create(:shot, :with_shot_data, user: @user, duration: 30)
 
     get shot_url(with_profile)
-    assert_select "a[title='Download this profile'][href=?]", api_shot_profile_path(with_profile)
+    assert_select "a[title='Download this profile'][href=?]", shot_profile_path(with_profile)
 
     get shot_url(without_profile)
     assert_select "a[title='Download this profile']", count: 0
+  end
+
+  test "shot links survive owner deletion without relating shots from other deleted users" do
+    owner = create(:user)
+    shot = create(:shot, user: owner)
+    other_owner = create(:user)
+    other = create(:shot, user: other_owner)
+    owner.destroy!
+    other_owner.destroy!
+
+    assert_equal [shot], shot.reload.related_shots
+    assert_nil other.reload.user_id
+
+    get shot_url(shot)
+    assert_response :success
+  end
+
+  test "profile download links show only for signed-in viewers" do
+    shot = create(:shot, :with_shot_data, user: @user, public: true, duration: 30, shot_data: ShotData.new(data: {"espresso_weight" => [0, 1]}, timeframe: [0, 1], profile_fields: {"label" => "Foo"}), has_profile: true)
+
+    get shot_url(shot)
+    assert_select "a[title='Download CSV profile']"
+    assert_select "a[title='Download this profile']"
+
+    delete session_url
+    get shot_url(shot)
+    assert_response :success
+    assert_select "a[title='Download CSV profile']", count: 0
+    assert_select "a[title='Download this profile']", count: 0
+  end
+
+  test "signed-out visitors cannot create share codes" do
+    shot = create(:shot, :with_shot_data, user: @user, public: true, duration: 30, shot_data: ShotData.new(data: {"espresso_weight" => [0, 1]}, timeframe: [0, 1], profile_fields: {"label" => "Foo"}), has_profile: true)
+    beanconqueror = create(:shot, user: @user, public: true, parser: "beanconqueror")
+    delete session_url
+
+    assert_no_difference "SharedShot.count" do
+      get share_shot_url(shot)
+      assert_redirected_to new_session_url
+      get beanconqueror_shot_url(beanconqueror)
+      assert_redirected_to new_session_url
+      get shot_url(shot)
+    end
+    assert_select "[data-controller='share-shot']", count: 0
+    assert_select "a[title='Open this shot in Beanconqueror']", count: 0
+  end
+
+  test "signed-in free and premium users still create share codes" do
+    shot = create(:shot, user: @user, public: true, parser: "beanconqueror")
+
+    [create(:user), @user].each do |user|
+      sign_in(user)
+      assert_difference "SharedShot.count", 1 do
+        get share_shot_url(shot)
+        assert_response :success
+      end
+      assert_equal SharedShot.order(:created_at).last.code, response.parsed_body["code"]
+      assert_difference "SharedShot.count", 0 do
+        get beanconqueror_shot_url(shot)
+        assert_response :redirect
+        assert_match %r{\Ahttps://beanconqueror\.com\?visualizerShare=}, response.location
+      end
+    end
   end
 
   test "compare renders the copy URL button for signed-in and signed-out viewers" do
@@ -163,8 +226,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
 
     delete session_url
     get url
-    assert_response :success
-    assert_select "[data-controller='clipboard'] input[value='#{url}']"
+    assert_redirected_to new_session_url
   end
 
   test "show renders the copy URL button for every viewer" do
@@ -425,7 +487,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_select "td", text: "Edited name"
     get edit_shot_url(shot)
     assert_select "input[name='shot[brewdata][bean/name]'][value='Edited name']"
-    get api_shot_url(shot, format: :json)
+    get api_shot_url(shot, format: :json), headers: {"HTTP_AUTHORIZATION" => ActionController::HttpAuthentication::Basic.encode_credentials(@user.email, "password")}
     assert_equal "Edited name", response.parsed_body.dig("brewdata", "bean", "name")
   end
 
@@ -485,12 +547,12 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   test "manual create enforces daily limit by creation date" do
     @user.update!(premium_expires_at: nil)
     @shot.update!(start_time: 2.years.ago)
-    create_list(:shot, Shot::DAILY_LIMIT - 1, user: @user, start_time: 2.years.ago)
+    create_list(:shot, Access::TIERS[:free].daily_uploads - 1, user: @user, start_time: 2.years.ago)
     assert_no_difference "Shot.count" do
       post shots_url, params: {shot: {start_time: "2020-01-01T12:00:00Z"}}
     end
     assert_response :unprocessable_content
-    assert_includes response.body, "daily limit of 30 shots"
+    assert_includes response.body, "daily limit of 10 shots"
   end
 
   test "form coffee bags are scoped to owner and include selected archived bag" do
@@ -636,7 +698,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h2", text: /Your older shots are\s+waiting/
     assert_select "strong", text: "1 shot"
-    assert_includes response.body, "from over a month ago is safe"
+    assert_includes response.body, "from over 1 month ago is safe"
     assert_select "main h2 ~ p span.whitespace-nowrap", text: "7-day"
     assert_select "h2", text: /Your bar is\s+open/, count: 0
   end
@@ -650,8 +712,8 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "strong", text: "2 shots"
-    assert_includes response.body, "from over a month ago are safe"
-    assert_select "strong", text: /uploaded over a month ago are hidden/, count: 0
+    assert_includes response.body, "from over 1 month ago are safe"
+    assert_select "strong", text: /uploaded over 1 month ago are hidden/, count: 0
   end
 
   test "index keeps the premium banner when a free user has recent shots and older ones hidden" do
@@ -663,7 +725,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     get shots_url
 
     assert_response :success
-    assert_select "strong", text: /uploaded over a month ago are hidden/
+    assert_select "strong", text: /uploaded over 1 month ago are hidden/
     assert_select "h2", text: /Your older shots are\s+waiting/, count: 0
   end
 end

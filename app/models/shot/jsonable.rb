@@ -47,6 +47,18 @@ class Shot
       json.merge(visualizer_attributes.slice(*%i[start_time updated_at user_name metadata tags profile_url image_url roaster_id coffee_bag_id private_notes fragrance aroma flavor aftertaste acidity bitterness sweetness mouthfeel]))
     end
 
+    def profile_file(format)
+      if parser.nil? || (format != "csv" && !has_profile?)
+        nil
+      elsif format == "csv"
+        {data: shot_data.csv_profile, filename: "#{profile_title} from Visualizer.csv", type: "text/csv"}
+      elsif format != "json" && shot_data.tcl_profile_fields.present?
+        {data: shot_data.tcl_profile, filename: "#{profile_title} from Visualizer.tcl", type: "application/x-tcl"}
+      else
+        {data: shot_data.json_profile, filename: "#{profile_title} from Visualizer.json", type: "application/json"}
+      end
+    end
+
     def shot_times_hidden?
       user&.hide_shot_times? && Current.user != user
     end
