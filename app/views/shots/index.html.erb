@@ -6,7 +6,6 @@
 <% unless older_shots_hidden %>
   <%= render "shared/premium_banner", count: @premium_count, period: Current.access.personal_window.inspect %>
 <% end %>
-<%= render "shared/migration_banner" %>
 <%= render "shared/pull_refresh" %>
 <div class="mx-auto flex max-w-7xl flex-col sm:px-6 lg:px-8" data-controller="panel upload-drop" data-upload-drop-upload-outlet="#shot-upload-form">
   <%= render "upload_overlay" %>
