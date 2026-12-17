@@ -50,15 +50,17 @@ info:
 
     Limits depend on whether a request is anonymous, from a registered free account, or from a premium account. History windows count from the time a shot was uploaded, not brewed.
 
-    | | Anonymous | Free | Premium |
+    | Feature | Anonymous | Free | Premium |
     | --- | --- | --- | --- |
-    | Your own shots | n/a | Uploaded in the last month | All |
-    | Community and public user shots | Uploaded in the last 24 hours | Uploaded in the last 2 weeks | All |
-    | Search community shots (filter parameters other than `user_id`) | No | Yes | Yes |
-    | Telemetry and `full` details | Summary instead, except with a valid share code | Yes | Yes |
+    | Your shot history | n/a | 1 month | All |
+    | Community and public profiles | 24 hours | 2 weeks | All |
+    | Community search | No | Yes | Yes |
+    | Telemetry and `full` details | Summary only | Yes | Yes |
     | Download profiles | No | Yes | Yes |
     | New shots per rolling 24 hours | n/a | 10 | Unlimited |
     | Maximum `items` per page | 10 | 100 | 100 |
+
+    Anonymous requests can filter community shots by `user_id`. Other search filters require authentication.
 
     Every plan can fetch a single shot summary (`GET /shots/{id}`). Without authentication it is always the summary, as if `essentials` were passed, whatever `format` you ask for. A valid short-lived share code also grants access to that shot's telemetry under the caller's usual quotas. Direct shot links keep working for every shot regardless of age.
 
@@ -68,7 +70,7 @@ info:
 
     Limits are per IP address for anonymous requests and per account for authenticated requests. Limits are best effort, so concurrent requests can slightly exceed them. Requests rejected by a limit still count toward the per-minute and per-10-minute limits, but not toward the daily limit.
 
-    | | Anonymous | Free | Premium |
+    | Limit | Anonymous | Free | Premium |
     | --- | --- | --- | --- |
     | Requests per minute | 5 | 10 | 100 |
     | Requests per 10 minutes | 20 | 50 | 500 |
