@@ -130,7 +130,7 @@ Conventions are in `STYLE.md` (State). Every machine, where its rules live:
 | Journal access | boolean, gated by `premium?` | `users.journal_enabled` | `User` | none | none | none |
 | Coffee bag freezer | fresh, frozen, defrosted | `frozen_date`, `defrosted_date` | `CoffeeBag::Freezer` | PORO guards + date validation | none; `by_brewability` restates the rule in SQL | `test/models/coffee_bag/freezer_test.rb` |
 | Coffee bag archive | active, archived | `archived_at` | `CoffeeBag#archive`, `#restore` | method guards | YearlyBrew counts bags archived per year | `test/models/coffee_bag_test.rb` |
-| Share code | active, deleted | `shared_shots.created_at` | `SharedShotCleanupJob` | none | hourly cleanup deletes codes older than 1 h, so they work for 1-2 h (kept on purpose, `openapi.yaml` documents it) | `test/jobs/shared_shot_cleanup_job_test.rb` |
+| Share code | active, deleted | `shared_shots.created_at` | `SharedShotCleanupJob` | creating needs a signed-in user (`ShotsController#share`, `#beanconqueror`); using a code needs none | hourly cleanup deletes codes older than 1 h, so they work for 1-2 h (kept on purpose, `openapi.yaml` documents it) | `test/jobs/shared_shot_cleanup_job_test.rb`, `test/controllers/shots_controller_test.rb` |
 | Scraper progress | starting, fetching, retrying, extracting, finalizing | `CoffeeBagScraper::STEPS` (label and progress per step) | `CoffeeBagScraper` | `STEPS.fetch` in `run_step` | ActionCable broadcasts (`starting` is client-only); the form renders the steps from `STEPS` and `coffee_bag_scraper_controller.js` reads order and progress from the DOM | `test/lib/coffee_bag_scraper_test.rb`, `test/javascript/coffee_bag_scraper_controller_test.mjs` |
 | Journal cell (JS) | clean, unsaved, saving, failed; saving and failed imply unsaved | `data-unsaved`, `data-saving`, `data-failed` | `journal_table_controller.js` | none | `journal_navigation_controller.js` waits while any cell is saving | `test/javascript/journal_table_controller_test.mjs`, browser tests |
 
@@ -163,7 +163,7 @@ Gotchas:
 
 - Sessions are cookie-based (`Session` records); login via password, registration, and passkeys (WebAuthn).
 - Doorkeeper manages OAuth applications/tokens; `AuthConstraint.admin?` gates Mission Control Jobs and PgHero.
-- Action Policy governs shot ownership for updates/destroys; non-premium users have a best-effort 30 shots/day creation cap and only see recent history.
+- Action Policy governs shot ownership for updates/destroys; non-premium users have a best-effort 10 shots/day creation cap and only see recent history.
 
 ### Background jobs
 

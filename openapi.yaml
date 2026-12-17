@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Visualizer API
-  version: "1.21.1"
+  version: "2.0.0"
   description: |
     REST API for Visualizer: upload and read espresso shots, and manage roasters and coffee bags.
 
@@ -28,7 +28,7 @@ info:
 
     Scopes don't include each other: a token with only `write` can't call endpoints that need `read`. Request every scope you need, for example `read write`.
 
-    Some endpoints also work without authentication: public shots, share codes, and canonical search. Authenticating changes their results (for example, `GET /shots` lists your own shots instead of public ones, unless you pass `community`), and invalid credentials, including OAuth tokens without `read`, are ignored rather than rejected.
+    Public shot reads, share codes, and canonical searches also work without authentication. Credentials that don't authorize a read, including OAuth tokens without `read`, use anonymous quotas and page sizes on these endpoints. For example, `GET /shots` lists your own shots if authenticated (unless you pass `community`), and public shots otherwise. Valid credentials for disabled or unconfirmed accounts still return `403`. On endpoints that require authentication, OAuth tokens must have the required scope.
 
     ## Requests
 
@@ -46,18 +46,37 @@ info:
 
     Premium is required to create, update, or delete roasters and coffee bags, and to set shot tags, tasting scores, private notes, metadata, and images.
 
-    Without premium:
+    ## Plans
 
-    - Shot lists only include shots uploaded in the last month.
-    - Up to 30 new shots can be uploaded per rolling 24 hours, counted by upload time rather than brew time. Uploads over the limit return `422`. The limit is best effort, so concurrent uploads can exceed it. Updating or re-uploading an existing shot doesn't count toward it.
+    Limits depend on whether a request is anonymous, from a registered free account, or from a premium account. History windows count from the time a shot was uploaded, not brewed.
+
+    | | Anonymous | Free | Premium |
+    | --- | --- | --- | --- |
+    | Your own shots | n/a | Uploaded in the last month | All |
+    | Community and public user shots | Uploaded in the last 24 hours | Uploaded in the last 2 weeks | All |
+    | Search community shots (filter parameters other than `user_id`) | No | Yes | Yes |
+    | Telemetry and `full` details | Summary instead, except with a valid share code | Yes | Yes |
+    | Download profiles | No | Yes | Yes |
+    | New shots per rolling 24 hours | n/a | 10 | Unlimited |
+    | Maximum `items` per page | 10 | 100 | 100 |
+
+    Every plan can fetch a single shot summary (`GET /shots/{id}`). Without authentication it is always the summary, as if `essentials` were passed, whatever `format` you ask for. A valid short-lived share code also grants access to that shot's telemetry under the caller's usual quotas. Direct shot links keep working for every shot regardless of age.
+
+    Uploads over the limit return `422`. The limit is best effort, so concurrent uploads can exceed it. Updating or re-uploading an existing shot doesn't count toward it. Anonymous requests that ask for telemetry or `full` details without a valid share code get the summary response instead of an error. Anonymous requests for profiles or community search return `403` with an `upgrade_url`.
 
     ## Rate limits
 
-    - 50 requests per minute and 200 requests per 10 minutes per IP address.
-    - 200 requests per 10 minutes per authenticated user.
-    - `GET /shots` with `full`: 10 requests per minute and 50 requests per 10 minutes per IP address, on top of the limits above.
+    Limits are per IP address for anonymous requests and per account for authenticated requests. Limits are best effort, so concurrent requests can slightly exceed them. Requests rejected by a limit still count toward the per-minute and per-10-minute limits, but not toward the daily limit.
 
-    Requests over a limit return `429`.
+    | | Anonymous | Free | Premium |
+    | --- | --- | --- | --- |
+    | Requests per minute | 5 | 10 | 100 |
+    | Requests per 10 minutes | 20 | 50 | 500 |
+    | Read (`GET` and `HEAD`) requests per UTC day | 50 | 200 | Unlimited |
+
+    Uploads and other writes count toward the per-minute and per-10-minute limits, not the daily read limit. Basic authentication refuses uncached credentials, without checking them, after 10 failures for the same email and IP, or 50 failures from the same IP in a 10-minute window; credentials that already signed in successfully keep working. These refusals don't count toward the request limits above. Successful sign-ins don't count toward either failure limit.
+
+    Requests over a limit return `429` with a `Retry-After` header and a `retry_after` field in seconds. When several limits are exceeded, they report the longest wait. Anonymous and free plan quota responses include an `upgrade_url`. Premium quota and sign-in throttle responses omit it.
 
     ## Unconfirmed and disabled accounts
 
@@ -119,13 +138,13 @@ paths:
         - Authenticated: your own shots, public and private.
         - Authenticated with `community`: community shots, which are public shots plus your own private ones.
 
-        Without premium, including unauthenticated requests, only shots uploaded in the last month are listed, with or without `community`.
+        Without premium, only shots uploaded within your plan's window are listed: your own shots from the last month, community shots from the last 2 weeks, or, unauthenticated, community shots from the last 24 hours. See Plans in the introduction.
 
         To sync incrementally, pass the time of your last sync as `updated_after`. It only applies when listing your own shots.
 
-        To search, pass any of the filter parameters. They work with or without `community`, and combine with each other and with `tags`.
+        To search, pass any of the filter parameters. They work with or without `community`, and combine with each other and with `tags`. Unauthenticated requests can only filter by `user_id`; other filters return `403` with an `upgrade_url`.
 
-        Items are summaries by default. With `full`, they are the same JSON as `GET /shots/{id}` with `essentials`, without telemetry. `full` requests have stricter rate limits.
+        Items are summaries by default. With `full`, they are the same JSON as `GET /shots/{id}` with `essentials`, without telemetry. Unauthenticated requests with `full` get summaries, as if `full` were left out.
 
         `paging.count` and `paging.pages` are `null` unless you're listing your own shots.
       security:
@@ -233,7 +252,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                error: Could not save the provided file. You've reached your daily limit of 30 shots. Please consider upgrading to a premium account.
+                error: Could not save the provided file. You've reached your daily limit of 10 shots. Please consider upgrading to a premium account.
         "429":
           $ref: "#/components/responses/RateLimited"
         "503":
@@ -245,11 +264,13 @@ paths:
       summary: Get shared shots
       operationId: getSharedShots
       description: |
-        Resolves a share code created in Visualizer.
+        Resolves a share code. Only signed-in users can create codes on the website, but anyone, signed out included, can use one.
 
         - With `code`: returns the matching shot, or `404` if no code matches.
         - Without `code`, authenticated: returns the shots you've shared whose codes haven't expired.
         - Without `code`, unauthenticated: returns `404`.
+
+        Anyone with a valid code can read a summary or import telemetry with `with_data` or `format=beanconqueror`. An anonymous telemetry request without a valid code returns `404`, like any other request without a valid code. Anonymous imports count toward the same API quotas as other anonymous reads.
 
         Share codes are deleted 1–2 hours after they're created.
       security:
@@ -287,6 +308,8 @@ paths:
         Returns a shot. Anyone with a shot's ID can read it; private shots are only left out of lists.
 
         `private_notes` is only included for the shot's owner.
+
+        Telemetry (`timeframe`, `data`, `brewdata`) requires authentication. Unauthenticated requests always get the `essentials` response, with or without the parameter and whatever `format` you pass, including `format=beanconqueror`.
       security:
         - OAuth2: [read]
         - BasicAuth: []
@@ -443,10 +466,11 @@ paths:
         - `format=csv`: the shot's telemetry in Smart Espresso Profiler CSV format. Works for any shot with telemetry.
         - `format=json`: the profile as JSON.
         - Any other value, or none: a Decent TCL profile when one is available, otherwise JSON.
+
+        Requires authentication; unauthenticated requests return `403`.
       security:
         - OAuth2: [read]
         - BasicAuth: []
-        - {}
       parameters:
         - $ref: "#/components/parameters/ProfileFormat"
       responses:
@@ -827,6 +851,10 @@ paths:
       summary: Search canonical roasters
       operationId: listCanonicalRoasters
       description: Every word in `q` must appear in the roaster's name; accents and case are ignored. A blank `q` returns no results. Results are sorted by name.
+      security:
+        - OAuth2: [read]
+        - BasicAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/SearchQuery"
         - $ref: "#/components/parameters/Page"
@@ -838,6 +866,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CanonicalRoasterListResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -847,6 +877,10 @@ paths:
       summary: Search canonical coffee bags
       operationId: listCanonicalCoffeeBags
       description: Words in `q` shorter than 3 characters are ignored. Every remaining word must appear in the coffee's name or its roaster's name; accents and case are ignored. If no words remain, there are no results. Results are sorted by name.
+      security:
+        - OAuth2: [read]
+        - BasicAuth: []
+        - {}
       parameters:
         - $ref: "#/components/parameters/SearchQuery"
         - $ref: "#/components/parameters/Page"
@@ -859,6 +893,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CanonicalCoffeeBagListResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -915,7 +951,7 @@ components:
     Items:
       name: items
       in: query
-      description: Page size. Values above 100 use 100; missing, zero, or negative values use 10.
+      description: Page size. Values above your plan's maximum (10 unauthenticated, 100 otherwise) use the maximum; missing, zero, or negative values use 10.
       schema:
         type: integer
         minimum: 1
@@ -964,7 +1000,7 @@ components:
     ShotFull:
       name: full
       in: query
-      description: Any value. Returns each shot as in `GET /shots/{id}` with `essentials`, without telemetry, instead of a summary. Limited to 10 requests per minute and 50 per 10 minutes per IP address.
+      description: Any value. Returns each shot as in `GET /shots/{id}` with `essentials`, without telemetry, instead of a summary. Ignored for unauthenticated requests, which get summaries.
       schema:
         type: string
       example: "1"
@@ -1048,7 +1084,7 @@ components:
     ShotFormat:
       name: format
       in: query
-      description: Response shape. `decent` is accepted as an alias of `default`.
+      description: Response shape. `decent` is accepted as an alias of `default`. `beanconqueror` needs authentication, or a valid share code on `/shots/shared`; otherwise `GET /shots/{id}` returns the default summary.
       schema:
         type: string
         enum: [default, beanconqueror]
@@ -1056,14 +1092,14 @@ components:
     Essentials:
       name: essentials
       in: query
-      description: Set to any value to leave out `timeframe`, `data`, and `brewdata`. Ignored when `format=beanconqueror`.
+      description: Set to any value to leave out `timeframe`, `data`, and `brewdata`. Ignored when `format=beanconqueror`. Always applied to unauthenticated requests.
       schema:
         type: string
       example: "1"
     WithData:
       name: with_data
       in: query
-      description: Set to any value to include `timeframe` and `data`, or `brewdata`. They're always included when `format=beanconqueror`.
+      description: Set to any value to include `timeframe` and `data`, or `brewdata`. They're always included when `format=beanconqueror`. Anonymous callers need a valid share code.
       schema:
         type: string
       example: "1"
@@ -1106,6 +1142,7 @@ components:
 
         - The OAuth token is missing a required scope. The body is empty; see the `WWW-Authenticate` header.
         - The account is unconfirmed or disabled, doesn't have premium, or doesn't own the shot. The body is a JSON error.
+        - The request needs a signed-in account, for example profiles or community search when unauthenticated. The body is a JSON error with an `upgrade_url`.
       content:
         application/json:
           schema:
@@ -1145,12 +1182,19 @@ components:
 
     RateLimited:
       description: Too many requests. See the rate limits in the introduction.
+      headers:
+        Retry-After:
+          description: Seconds until the limit resets.
+          schema:
+            type: integer
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Error"
+            $ref: "#/components/schemas/RateLimitError"
           example:
-            error: Too many requests. Please try again later.
+            error: Too many requests. Rate limit of 5 requests per minute reached. Try again in 42 seconds.
+            retry_after: 42
+            upgrade_url: https://visualizer.coffee/premium
 
   schemas:
     Error:
@@ -1160,6 +1204,21 @@ components:
         error:
           type: string
           description: Human-readable message.
+
+    RateLimitError:
+      type: object
+      required: [error, retry_after]
+      properties:
+        error:
+          type: string
+          description: Human-readable message that names the limit.
+        retry_after:
+          type: integer
+          description: Seconds until the limit resets.
+        upgrade_url:
+          type: string
+          format: uri
+          description: Where to get higher limits. Included for anonymous and free plan quotas.
 
     DeleteResult:
       type: object
