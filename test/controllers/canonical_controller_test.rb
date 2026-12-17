@@ -1,6 +1,14 @@
 require "test_helper"
 
 class CanonicalControllerTest < ActionDispatch::IntegrationTest
+  test "autocomplete without a query returns no options" do
+    [autocomplete_roasters_canonical_index_url, autocomplete_coffee_bags_canonical_index_url].each do |url|
+      get url
+      assert_response :success
+      assert_select "li", count: 0
+    end
+  end
+
   test "autocomplete_coffee_bags returns results without canonical roaster filter" do
     roaster = CanonicalRoaster.create!(name: "Ritual")
     coffee_bag = CanonicalCoffeeBag.create!(name: "Ethiopia Aricha", canonical_roaster: roaster)
