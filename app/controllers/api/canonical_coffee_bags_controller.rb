@@ -1,5 +1,7 @@
 module Api
   class CanonicalCoffeeBagsController < Api::BaseController
+    self.public_api_reads = true
+
     def index
       coffee_bags = CanonicalCoffeeBag.search(params[:q].to_s).includes(:canonical_roaster)
       coffee_bags = coffee_bags.where(canonical_roaster_id: params[:canonical_roaster_id]) if params[:canonical_roaster_id].present?

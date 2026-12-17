@@ -3,10 +3,10 @@ module Api
     include Shots::Editing
     include Filterable
 
-    rate_limit to: 10, within: 1.minute, name: "api-full-1-minute", only: :index, if: -> { params[:full].present? }
-    rate_limit to: 50, within: 10.minutes, name: "api-full-10-minutes", only: :index, if: -> { params[:full].present? }
+    self.public_api_reads = true
 
-    before_action :ignore_token_without_read_scope, except: %i[upload update destroy]
+    before_action :require_search_access, only: :index
+    before_action :require_profile_access, only: :profile
     before_action :verify_upload_access, only: %i[upload]
     before_action :verify_write_access, only: %i[destroy update]
     before_action :extract_file_content, only: %i[upload]
@@ -19,7 +19,7 @@ module Api
 
     def index
       shots, paging = paginate(shots_for_index, with_counts: own_shots?)
-      data = if params[:full].present?
+      data = if params[:full].present? && Current.access.raw_data
         shots.with_notes.includes(:tags, :user, :coffee_bag, image_attachment: :blob).map { it.default_json(with_data: false) }
       else
         shots.select(:id, :start_time, :user_id, :updated_at).includes(:user).map { shot_summary(it) }
@@ -34,21 +34,19 @@ module Api
 
     def show
       with_shot do |shot|
-        render json: shot.to_api_json(format: params[:format], with_data: !params[:essentials].presence)
+        raw_data = Current.access.raw_data
+        render json: shot.to_api_json(format: (params[:format] if raw_data), with_data: raw_data && !params[:essentials].presence)
       end
     end
     alias_method :download, :show
 
     def profile
       with_shot do |shot|
-        if shot.parser.nil? || (params[:format] != "csv" && !shot.has_profile?)
-          render json: {error: "Shot does not have a profile"}, status: :unprocessable_content
-        elsif params[:format] == "csv"
-          send_data shot.shot_data.csv_profile, filename: "#{shot.profile_title} from Visualizer.csv", type: "text/csv", disposition: "attachment"
-        elsif params[:format] != "json" && shot.shot_data.tcl_profile_fields.present?
-          send_data shot.shot_data.tcl_profile, filename: "#{shot.profile_title} from Visualizer.tcl", type: "application/x-tcl", disposition: "attachment"
+        file = shot.profile_file(params[:format])
+        if file
+          send_data file[:data], filename: file[:filename], type: file[:type], disposition: "attachment"
         else
-          send_data shot.shot_data.json_profile, filename: "#{shot.profile_title} from Visualizer.json", type: "application/json", disposition: "attachment"
+          render json: {error: "Shot does not have a profile"}, status: :unprocessable_content
         end
       end
     end
@@ -119,14 +117,21 @@ module Api
     end
 
     def shots_for_index
-      @shots = own_shots? ? Current.user.shots : Shot.visible_or_owned_by_id(Current.user&.id)
+      @shots = own_shots? ? Current.access.personal_shots : Current.access.community_shots
       @shots = @shots.where("updated_at > ?", updated_after) if own_shots? && params[:updated_after].present?
       @shots = @shots.with_all_tag_slugs(params[:tags]) if params[:tags].present?
       @shots = @shots.where(user_id: params[:user_id]) if params[:user_id].present?
       @shots = @shots.where(canonical_coffee_bag_id: params[:canonical_coffee_bag_id]) if params[:canonical_coffee_bag_id].present?
       apply_standard_filters_to_shots
-      @shots = @shots.non_premium unless Current.user&.premium?
       params[:sort] == "updated_at" ? @shots.order(updated_at: :desc) : @shots.by_start_time
+    end
+
+    def require_search_access
+      render_access_denied("Sign in to search community shots.") if Current.access.anonymous? && searching?(except: :user_id)
+    end
+
+    def require_profile_access
+      render_access_denied("Sign in to download profiles.") unless Current.access.profile_downloads
     end
 
     def own_shots?
@@ -137,10 +142,6 @@ module Api
       raise ArgumentError unless params[:updated_after].match?(/\A\d+\z/)
 
       Time.zone.at(Integer(params[:updated_after]))
-    end
-
-    def ignore_token_without_read_scope
-      Current.session = nil if doorkeeper_token && !doorkeeper_token.includes_scope?("read")
     end
 
     def load_users_shot

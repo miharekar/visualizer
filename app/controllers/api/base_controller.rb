@@ -1,19 +1,22 @@
 module Api
   class Api::BaseController < ActionController::Base # rubocop:disable Rails/ApplicationController
-    rate_limit to: 50, within: 1.minute, name: "api-ip-1-minute", scope: "api"
-    rate_limit to: 200, within: 10.minutes, name: "api-ip-10-minutes", scope: "api"
-
     include ActiveStorage::SetCurrent
     include Authentication
     include Authorization
     include Paginatable
 
+    AUTH_FAILURE_LIMIT = 10
+    AUTH_IP_FAILURE_LIMIT = 50
+    AUTH_FAILURE_PERIOD = 10.minutes
+
+    class_attribute :public_api_reads, default: false, instance_accessor: false
+
     prepend_before_action :add_request_tags
     skip_before_action :verify_authenticity_token
 
-    rate_limit to: 200, within: 10.minutes, name: "api-user-10-minutes", scope: "api", if: -> { Current.user.present? }, by: -> { Current.user.id }
+    skip_before_action :reject_disabled_user, :reject_unconfirmed_user
+    before_action :enforce_rate_limits, :reject_disabled_user, :reject_unconfirmed_user, :ignore_token_without_read_scope
     rescue_from ActionController::ParameterMissing, with: :render_bad_parameters
-    rescue_from ActionController::TooManyRequests, with: :render_rate_limit
     rescue_from ActiveSupport::MessageVerifier::InvalidSignature, with: :render_invalid_image
 
     private
@@ -48,9 +51,26 @@ module Api
       user = User.find_by(email:)
       return user if user && Rails.cache.exist?(basic_auth_cache_key(user, password))
 
+      failure_key = auth_failure_key(email)
+      ip_key = "api-auth-failures/#{request.remote_ip}"
+      if Access.count(failure_key, period: AUTH_FAILURE_PERIOD) >= AUTH_FAILURE_LIMIT || Access.count(ip_key, period: AUTH_FAILURE_PERIOD) >= AUTH_IP_FAILURE_LIMIT
+        @auth_retry_after = Access.bucket(AUTH_FAILURE_PERIOD).last
+        return
+      end
+
       user = User.authenticate_by(email:, password:)
-      Rails.cache.write(basic_auth_cache_key(user, password), true, expires_in: 1.hour) if user
+      if user
+        Rails.cache.write(basic_auth_cache_key(user, password), true, expires_in: 1.hour)
+      else
+        Access.hit(failure_key, period: AUTH_FAILURE_PERIOD)
+        Access.hit(ip_key, period: AUTH_FAILURE_PERIOD)
+      end
       user
+    end
+
+    def auth_failure_key(email)
+      digest = OpenSSL::HMAC.hexdigest("SHA256", Rails.application.secret_key_base, User.normalize_value_for(:email, email))
+      "api-auth-failures/#{request.remote_ip}/#{digest}"
     end
 
     def basic_auth_cache_key(user, password)
@@ -94,9 +114,36 @@ module Api
       render json: {error: "Image must be a file uploaded with multipart/form-data."}, status: :unprocessable_content
     end
 
-    def render_rate_limit
+    def enforce_rate_limits
+      if @auth_retry_after
+        render_rate_limit("Too many sign-in attempts", @auth_retry_after, upgrade: false)
+      else
+        user = Current.user unless ignore_read_token?
+        access = Access.new(user)
+        identity = user ? "user/#{user.id}" : "ip/#{request.remote_ip}"
+        limit, retry_after = access.throttled(identity, reads: request.get? || request.head?)
+        render_rate_limit("Rate limit of #{limit.max} requests per #{limit.label} reached", retry_after, upgrade: !access.premium?) if limit
+      end
+    end
+
+    def ignore_read_token?
+      self.class.public_api_reads && (request.get? || request.head?) && doorkeeper_token && !doorkeeper_token.includes_scope?("read")
+    end
+
+    def ignore_token_without_read_scope
+      Current.session = nil if ignore_read_token?
+    end
+
+    def render_rate_limit(reason, retry_after, upgrade:)
       Rails.logger.warn("Rate limit exceeded cf_ip=#{request.headers['CF-Connecting-IP']}")
-      render json: {error: "Too many requests. Please try again later."}, status: :too_many_requests
+      response.headers["Retry-After"] = retry_after.to_s
+      body = {error: "Too many requests. #{reason}. Try again in #{retry_after} #{"second".pluralize(retry_after)}.", retry_after:}
+      body[:upgrade_url] = premium_index_url if upgrade
+      render json: body, status: :too_many_requests
+    end
+
+    def render_access_denied(message)
+      render json: {error: message, upgrade_url: premium_index_url}, status: :forbidden
     end
   end
 end

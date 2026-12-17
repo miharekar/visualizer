@@ -289,7 +289,7 @@ module Api
     test "show returns shot data in beanconqueror format" do
       shot = FactoryBot.create(:shot, user:, bean_notes: "<p><strong>Chocolate</strong></p>")
 
-      get api_shot_url(shot), params: {format: "beanconqueror"}, as: :json
+      get api_shot_url(shot), params: {format: "beanconqueror"}, headers: auth_headers(user), as: :json
       assert_response :success
 
       json_response = response.parsed_body
@@ -333,7 +333,7 @@ module Api
       shot = FactoryBot.create(:shot, user: deleted_user, private_notes: "Only for me")
       deleted_user.destroy!
 
-      get api_shot_url(shot), as: :json
+      get api_shot_url(shot), params: {essentials: 1}, as: :json
       assert_response :success
 
       assert_not_includes response.parsed_body.keys, "private_notes"
@@ -382,11 +382,11 @@ module Api
       assert_equal [old_shot.id, recent_shot.id].sort, response.parsed_body["data"].pluck("id").sort
     end
 
-    test "index filters public shots by bean brand for unauthenticated user" do
+    test "index filters community shots by bean brand for a signed-in user" do
       match = FactoryBot.create(:shot, user: public_user, public: true, bean_brand: "Luma Coffee")
       FactoryBot.create(:shot, user: public_user, public: true, bean_brand: "Other Roasters")
 
-      get api_shots_url(bean_brand: "luma"), as: :json
+      get api_shots_url(bean_brand: "luma", community: 1), headers: auth_headers(user), as: :json
       assert_response :success
 
       assert_equal [match.id], response.parsed_body["data"].pluck("id")
@@ -397,7 +397,7 @@ module Api
       linked = FactoryBot.create(:shot, user: public_user, public: true, canonical_coffee_bag: canonical_bag)
       FactoryBot.create(:shot, user: public_user, public: true)
 
-      get api_shots_url(canonical_coffee_bag_id: canonical_bag.id), as: :json
+      get api_shots_url(canonical_coffee_bag_id: canonical_bag.id, community: 1), headers: auth_headers(user), as: :json
       assert_equal [linked.id], response.parsed_body["data"].pluck("id")
     end
 
@@ -409,7 +409,7 @@ module Api
       assert_nil orphan.canonical_coffee_bag_id
 
       %i[user_id canonical_coffee_bag_id].each do |filter|
-        get api_shots_url(filter => "not-a-uuid"), as: :json
+        get api_shots_url(filter => "not-a-uuid", community: 1), headers: auth_headers(user), as: :json
         assert_empty response.parsed_body["data"]
       end
     end
@@ -457,7 +457,8 @@ module Api
       assert_equal 2, downloads
     end
 
-    test "index with full is rate limited more strictly" do
+    test "index with full shares the account limits instead of stricter ones" do
+      travel_to Time.utc(2026, 6, 1, 12, 0, 5)
       10.times do
         get api_shots_url(full: 1), headers: auth_headers(user), as: :json
         assert_response :success
@@ -465,7 +466,10 @@ module Api
 
       get api_shots_url(full: 1), headers: auth_headers(user), as: :json
       assert_response :too_many_requests
-      assert_equal "Too many requests. Please try again later.", response.parsed_body["error"]
+      assert_includes response.parsed_body["error"], "10 requests per minute"
+
+      get api_shots_url(full: 1), headers: auth_headers(premium_user), as: :json
+      assert_response :success
     end
 
     test "show hides times from other viewers of users who hide them" do
@@ -474,7 +478,7 @@ module Api
       shot.public = true
       shot.save!
 
-      get api_shot_url(shot), as: :json
+      get api_shot_url(shot), headers: auth_headers(user), as: :json
       assert_response :success
 
       json_response = response.parsed_body
@@ -503,7 +507,7 @@ module Api
       shot.public = true
       shot.save!
 
-      get api_shot_url(shot), as: :json
+      get api_shot_url(shot), headers: auth_headers(user), as: :json
       assert_response :success
 
       brewdata = response.parsed_body["brewdata"]
@@ -517,7 +521,7 @@ module Api
     end
 
     test "show returns 404 for non-existent shot" do
-      get api_shot_url(id: "nonexistent"), as: :json
+      get api_shot_url(id: "nonexistent"), params: {essentials: 1}, as: :json
       assert_response :not_found
 
       json_response = response.parsed_body
@@ -656,12 +660,12 @@ module Api
       file_content = JSON.parse(Rails.root.join("test/files/beanconqueror.json").read)
       post upload_api_shots_url, headers: auth_headers(user), params: file_content, as: :json
       assert_response :success
-      create_list(:shot, Shot::DAILY_LIMIT - user.shots.count, user:)
+      create_list(:shot, Access::TIERS[:free].daily_uploads - user.shots.count, user:)
       assert_no_difference "Shot.count" do
         post upload_api_shots_url, headers: auth_headers(user), params: {file: fixture_file_upload(Rails.root.join("test/files/20210921T085910.shot"), "text/plain")}
       end
       assert_response :unprocessable_content
-      assert_includes response.parsed_body["error"], "daily limit of 30 shots"
+      assert_includes response.parsed_body["error"], "daily limit of 10 shots"
 
       assert_no_difference "Shot.count" do
         post upload_api_shots_url, headers: auth_headers(user), params: file_content, as: :json
@@ -932,7 +936,7 @@ module Api
       assert_response :success
       assert_equal [public_shot.id], response.parsed_body["data"].pluck("id")
 
-      get api_shot_url(shot), headers: bearer_headers(token), as: :json
+      get api_shot_url(shot), params: {essentials: 1}, headers: bearer_headers(token), as: :json
       assert_response :success
       assert_not_includes response.parsed_body.keys, "private_notes"
 

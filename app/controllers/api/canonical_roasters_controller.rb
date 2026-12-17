@@ -1,5 +1,7 @@
 module Api
   class CanonicalRoastersController < Api::BaseController
+    self.public_api_reads = true
+
     def index
       roasters = CanonicalRoaster.search(params[:q].to_s).order(:name)
       roasters, paging = paginate(roasters)

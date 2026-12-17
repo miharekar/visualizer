@@ -2,8 +2,10 @@ require "test_helper"
 
 module Api
   class BaseControllerTest < ActionDispatch::IntegrationTest
+    setup { travel_to Time.utc(2026, 6, 1, 12, 0, 5) }
+
     test "rate limit is shared across API controllers" do
-      50.times do
+      5.times do
         get api_canonical_roasters_url, as: :json
         assert_response :success
       end
@@ -11,7 +13,6 @@ module Api
       get api_shots_url, as: :json
 
       assert_response :too_many_requests
-      assert_equal "Too many requests. Please try again later.", response.parsed_body["error"]
     end
 
     test "basic auth skips bcrypt for repeat requests with the same credentials" do
@@ -99,6 +100,7 @@ module Api
 
     test "basic auth rejects empty and malformed credentials" do
       ["", "no-colon", ":", "#{FactoryBot.create(:user).email}:", ":password", "\xE5nd@example.com:password"].each do |credentials|
+        Rails.cache.clear
         get api_me_url, headers: {"HTTP_AUTHORIZATION" => "Basic #{Base64.strict_encode64(credentials)}"}, as: :json
 
         assert_response :unauthorized, "expected 401 for #{credentials.inspect}"
