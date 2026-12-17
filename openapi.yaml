@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Visualizer API
-  version: "1.21.0"
+  version: "1.21.1"
   description: |
     REST API for Visualizer: upload and read espresso shots, and manage roasters and coffee bags.
 
@@ -236,6 +236,8 @@ paths:
                 error: Could not save the provided file. You've reached your daily limit of 30 shots. Please consider upgrading to a premium account.
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/ShotStorageUnavailable"
 
   /shots/shared:
     get:
@@ -271,6 +273,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/ShotStorageUnavailable"
 
   /shots/{id}:
     parameters:
@@ -303,6 +307,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/ShotStorageUnavailable"
     patch:
       tags: [Shots]
       summary: Update a shot
@@ -371,6 +377,8 @@ paths:
                 error: Request must be JSON.
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/ShotStorageUnavailable"
     delete:
       tags: [Shots]
       summary: Delete a shot
@@ -419,6 +427,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/ShotStorageUnavailable"
 
   /shots/{id}/profile:
     parameters:
@@ -467,6 +477,8 @@ paths:
                 error: Shot does not have a profile
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/ShotStorageUnavailable"
 
   /roasters:
     get:
@@ -1122,6 +1134,15 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/DeleteResult"
+    ShotStorageUnavailable:
+      description: Shot storage temporarily unavailable. An update may have saved before the response failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Shot storage temporarily unavailable. Please try again later.
+
     RateLimited:
       description: Too many requests. See the rate limits in the introduction.
       content:

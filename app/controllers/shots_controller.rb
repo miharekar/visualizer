@@ -14,6 +14,11 @@ class ShotsController < ApplicationController
   before_action :load_related_shots, only: %i[show edit]
   before_action :load_compare_shots, only: :show
 
+  rescue_from "Seahorse::Client::NetworkingError" do |error|
+    Rails.logger.warn("Shot storage unavailable: #{error.message}")
+    render plain: "Shot storage temporarily unavailable. Please try again later.", status: :service_unavailable
+  end
+
   def index
     respond_to do |format|
       format.any(:html, :turbo_stream) { render(journal_view? ? "journals/index" : "shots/index") }

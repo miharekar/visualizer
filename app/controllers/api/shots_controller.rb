@@ -12,6 +12,11 @@ module Api
     before_action :extract_file_content, only: %i[upload]
     before_action :load_users_shot, only: %i[update destroy]
 
+    rescue_from "Seahorse::Client::NetworkingError" do |error|
+      Rails.logger.warn("Shot storage unavailable: #{error.message}")
+      render json: {error: "Shot storage temporarily unavailable. Please try again later."}, status: :service_unavailable
+    end
+
     def index
       shots, paging = paginate(shots_for_index, with_counts: own_shots?)
       data = if params[:full].present?

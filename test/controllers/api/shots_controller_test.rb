@@ -30,6 +30,25 @@ module Api
       assert_equal own_bag.id, shot.reload.coffee_bag_id
     end
 
+    test "storage timeouts return 503 for shot data but essentials remain available" do
+      require "aws-sdk-s3"
+      shot = create(:shot, user:, shot_data: ShotData.new)
+      service = ShotData.remote_service
+      service.define_singleton_method(:download) { |*| raise Seahorse::Client::NetworkingError.new(Net::ReadTimeout.new) }
+
+      get api_shot_url(shot), headers: auth_headers(user), as: :json
+      assert_response :service_unavailable
+      assert_match "Shot storage", response.parsed_body["error"]
+
+      get api_shot_url(shot, essentials: true), headers: auth_headers(user), as: :json
+      assert_response :success
+
+      get shot_url(shot)
+      assert_response :service_unavailable
+    ensure
+      service.singleton_class.remove_method(:download)
+    end
+
     test "show skips rich text queries for a shot without notes" do
       shot = create(:shot, user:)
       queries = []
