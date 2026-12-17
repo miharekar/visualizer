@@ -157,20 +157,47 @@
       </div>
     </div>
   </div>
+  <div class="mx-auto max-w-7xl px-6 py-16 sm:py-24 lg:px-8" id="limits">
+    <div class="mx-auto grid max-w-2xl gap-x-8 gap-y-8 lg:max-w-none lg:grid-cols-2 lg:items-start">
+      <div class="lg:max-w-lg">
+        <h2 class="font-serif text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-white">Free vs. Premium</h2>
+        <p class="mt-6 text-lg leading-8 text-neutral-600 dark:text-neutral-300">Your history goes by when you uploaded a shot, even if you brewed it years ago.</p>
+        <p class="mt-6 text-lg leading-8 text-neutral-600 dark:text-neutral-300">The free upload limit counts new shots across all your apps and the website in the past 24 hours. Editing or re-uploading a shot doesn't count.</p>
+      </div>
+      <table class="w-full text-left text-sm text-neutral-700 sm:text-base dark:text-neutral-200">
+        <thead>
+          <tr>
+            <th class="pb-3">Limits</th>
+            <th class="pb-3 pl-3 text-right">Free</th>
+            <th class="text-terracotta-600 dark:text-terracotta-400 pb-3 pl-3 text-right">Premium</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-neutral-200 border-t border-neutral-200 dark:divide-neutral-700 dark:border-neutral-700">
+          <% @plan_limits.each do |label, free, premium| %>
+            <tr>
+              <th class="py-3 font-normal"><%= label %></th>
+              <td class="py-3 pl-3 text-right whitespace-nowrap"><%= free %></td>
+              <td class="py-3 pl-3 text-right font-semibold whitespace-nowrap"><%= premium %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
   <div class="bg-terracotta-800">
     <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
       <h2 class="font-serif text-4xl font-bold tracking-tight text-white">Frequently Asked Questions</h2>
       <div class="mt-6 pt-10">
         <dl class="flex flex-col gap-y-10 md:grid md:grid-cols-2 md:grid-rows-2 md:gap-x-8 md:gap-y-8">
-          <%= render "faq", question: "What's the biggest difference between free and premium?" do %>Premium unlocks your complete shot history, the full community history, higher upload and API limits, plus extra tools for organizing and learning from your coffee data.<% end %>
-          <%= render "faq", question: "Can I use Visualizer for free?" do %>Absolutely. The free tier is here to stay and already covers the core workflow.<% end %>
-          <%= render "faq", question: "How much does it cost?" do %>€5 per month or €50 per year.<% end %>
+          <%= render "faq", question: "Can I use Visualizer for free?" do %>Absolutely. A free account lets you upload and compare shots, search Community, download profiles, and create share codes. See <%= link_to "how the plans compare", "#limits", class: "standard-link text-terracotta-100" %>.<% end %>
+          <%= render "faq", question: "How do API limits work?" do %>All apps using your account share the same limits. Uploads count toward the short-term limits, but you can still upload after you run out of daily reads. Reads reset at midnight UTC. See the <%= link_to "API docs", "https://apidocs.visualizer.coffee", class: "standard-link text-terracotta-100" %> for details, including limits for anonymous requests.<% end %>
+          <%= render "faq", question: "How much does it cost?" do %>€5 per month or €50 per year, including VAT and sales tax.<% end %>
           <%= render "faq", question: "Do you have a free trial?" do %>Yes. Try Premium free for <%= free_trial_days %> days. Cancel anytime during the trial and you won't be charged.<% end %>
-          <%= render "faq", question: "Do you ever erase shot history for non-premium users?" do %>Never. Your shots stay safe - they're just hidden until you upgrade.<% end %>
+          <%= render "faq", question: "What happens to my older shots on a free account?" do %>They drop off your shot list, but I don't delete them. Direct links to those shots still work, including links you've shared with friends.<% end %>
           <%= render "faq", question: "If I upgrade later, will I be able to see all my past shots?" do %>Yep. Every shot you've ever uploaded will be right there waiting for you.<% end %>
           <%= render "faq", question: "Can I cancel at any time?" do %>Of course. You'll keep Premium features until your subscription ends.<% end %>
           <%= render "faq", question: "What payment methods do you accept?" do %>Credit and debit cards, Apple Pay, Google Pay, and everything else <%= link_to "Creem supports", "https://docs.creem.io/merchant-of-record/finance/payment-methods", class: "standard-link text-terracotta-100", target: "_blank", rel: "noopener" %>.<% end %>
-          <%= render "faq", question: "Do you have a refund policy?" do %>I don't have a formal refund policy, but if you need help, just <%= mail_to "miha@visualizer.coffee", "send me a message", class: "standard-link text-terracotta-100", target: "_blank", rel: "noopener" %>.<% end %>
+          <%= render "faq", question: "What if I'm charged twice?" do %>I'll refund any duplicate charge in full. If you spot one before I do or need help with another payment, please <%= mail_to "miha@visualizer.coffee", "email me", class: "standard-link text-terracotta-100" %>.<% end %>
           <%= render "faq", question: "Do you offer any discounts?" do %><%= link_to "No", "/updates/black-friday", class: "standard-link text-terracotta-100", target: "_blank", rel: "noopener" %>. I keep things simple with one straightforward price, though the annual plan saves you 2 months.<% end %>
           <%= render "faq", question: "Do you have a privacy policy?" do %>Sure do. Read it <%= link_to "here", "/privacy", class: "standard-link text-terracotta-100", target: "_blank", rel: "noopener" %>.<% end %>
           <%= render "faq", question: "Can I pay with Bitcoin/Ethereum/Dogecoin/…?" do %>No.<% end %>

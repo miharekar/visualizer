@@ -5,8 +5,8 @@ class PremiumController < ApplicationController
     free = Access::TIERS[:free]
     premium = Access::TIERS[:premium]
     @features = [
-      "Access your complete shot history, beyond #{free.personal_window.inspect}",
-      "Browse the full community and every public profile, beyond #{free.community_window.inspect}",
+      "Access your complete shot history",
+      "Browse the full history of Community and public profiles",
       "Dial in faster with an editable Journal of every shot",
       "Track coffee bags and update related shots in one go",
       "Add tags for another layer of organization",
@@ -17,9 +17,17 @@ class PremiumController < ApplicationController
       "Fine-tune shot comparisons with precise timing control",
       "Customize chart colors",
       "Add photos to your shots",
-      "Upload more than #{free.daily_uploads} shots per day",
-      "Build on the API with #{premium.per_minute} requests per minute and no daily read cap",
+      "Upload as many shots as you like",
+      "Use the API without a daily read limit",
       "Support Visualizer's development and keep the coffee flowing"
+    ]
+    @plan_limits = [
+      ["New shots in 24 hours", free.daily_uploads, "Unlimited"],
+      ["Your shot history", free.personal_window.inspect, "All time"],
+      ["Community and public profiles", free.community_window.inspect, "All time"],
+      ["API requests per minute", free.per_minute, premium.per_minute],
+      ["API requests per 10 minutes", free.per_ten_minutes, premium.per_ten_minutes],
+      ["API reads per day", free.daily_reads, "Unlimited"]
     ]
 
     respond_to do |format|

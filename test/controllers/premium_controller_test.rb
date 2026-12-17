@@ -16,6 +16,17 @@ class PremiumControllerTest < ActionDispatch::IntegrationTest
     }, response.parsed_body)
   end
 
+  test "index compares free and premium limits" do
+    get premium_index_url
+
+    assert_select "#limits tbody tr" do |rows|
+      assert_equal [
+        ["10", "Unlimited"], ["1 month", "All time"], ["2 weeks", "All time"],
+        ["10", "100"], ["50", "500"], ["200", "Unlimited"]
+      ], rows.map { |row| row.css("td").map(&:text) }
+    end
+  end
+
   test "create redirects subscribers with a future expiry to manage" do
     user = create(:user, premium_expires_at: 1.week.from_now)
     sign_in(user)
