@@ -144,4 +144,36 @@ class ShotsUpdateConcurrencyTest < ActionDispatch::IntegrationTest
     assert_equal [200, 200], statuses
     assert_equal "Neat.", shot.reload.espresso_notes.to_plain_text
   end
+
+  test "concurrent uploads with coffee management share one roaster and coffee bag" do
+    @user.update!(coffee_management: "on")
+    content = Rails.root.join("test/files/beanconqueror_real.json").read
+    held = Queue.new
+    release = Queue.new
+    original = Roaster.method(:create)
+    Roaster.define_singleton_method(:create) do |*args, **options, &block|
+      if Thread.current[:hold_roaster]
+        held << true
+        release.pop
+      end
+      original.call(*args, **options, &block)
+    end
+
+    second = Thread.new do
+      Thread.current[:hold_roaster] = true
+      Shot.from_file(User.find(@user.id), content)
+    end
+    held.pop
+    first = Thread.new { Shot.from_file(User.find(@user.id), content) }
+    wait_for_blocked_query || first.join
+    release << true
+    shots = [first, second].map(&:value)
+
+    assert_equal 1, shots.map(&:coffee_bag_id).uniq.size
+    assert_equal ["onoma"], @user.roasters.pluck(:name)
+    assert_equal ["Holm"], @user.coffee_bags.pluck(:name)
+  ensure
+    release << true
+    Roaster.singleton_class.remove_method(:create)
+  end
 end
