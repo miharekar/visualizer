@@ -20,4 +20,30 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_operator session.reload.updated_at, :>, 1.minute.ago
   end
+
+  test "create redirects back to sign in when the CSRF token is stale" do
+    user = create(:user)
+    ActionController::Base.allow_forgery_protection = true
+
+    post session_url, params: {email: user.email, password: "password", authenticity_token: "stale"}
+
+    assert_redirected_to new_session_url
+    assert_equal "Your session expired. Please try again.", flash[:alert]
+    assert_empty user.sessions
+  ensure
+    ActionController::Base.allow_forgery_protection = false
+  end
+
+  test "destroy still rejects a stale CSRF token" do
+    user = create(:user)
+    sign_in(user)
+    ActionController::Base.allow_forgery_protection = true
+
+    delete session_url, params: {authenticity_token: "stale"}
+
+    assert_response :unprocessable_content
+    assert_equal 1, user.sessions.count
+  ensure
+    ActionController::Base.allow_forgery_protection = false
+  end
 end

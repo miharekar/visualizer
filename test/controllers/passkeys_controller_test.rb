@@ -44,10 +44,33 @@ class PasskeysControllerTest < ActionDispatch::IntegrationTest
     assert_empty @user.sessions
   end
 
+  test "sign in and callback work without a CSRF token" do
+    ActionController::Base.allow_forgery_protection = true
+
+    post callback_passkeys_url, params: assertion(user_verified: true), as: :json
+
+    assert_response :success
+    assert_equal 1, @user.sessions.count
+  ensure
+    ActionController::Base.allow_forgery_protection = false
+  end
+
+  test "options still require a CSRF token" do
+    sign_in(@user)
+    ActionController::Base.allow_forgery_protection = true
+
+    post options_passkeys_url, as: :json
+
+    assert_response :unprocessable_content
+  ensure
+    ActionController::Base.allow_forgery_protection = false
+  end
+
   private
 
   def assertion(user_verified:)
     post sign_in_passkeys_url, as: :json
+    assert_response :success
     @client.get(challenge: response.parsed_body["challenge"], user_verified:)
   end
 end

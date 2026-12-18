@@ -1,6 +1,7 @@
 class PasskeysController < ApplicationController
   rate_limit to: 10, within: 3.minutes, name: "passkeys-callback", only: :callback, with: -> { head :too_many_requests }
 
+  skip_forgery_protection only: %i[sign_in callback]
   before_action :require_authentication, except: %i[sign_in callback]
 
   def options

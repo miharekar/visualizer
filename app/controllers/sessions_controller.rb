@@ -24,4 +24,14 @@ class SessionsController < ApplicationController
     Appsignal.set_message(params[:message])
     redirect_to root_url, alert: params.values_at(:strategy, :message).join(" ").titleize
   end
+
+  private
+
+  def handle_unverified_request
+    if action_name == "create"
+      redirect_to new_session_url, alert: "Your session expired. Please try again."
+    else
+      super
+    end
+  end
 end
