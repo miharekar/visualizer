@@ -2,5 +2,9 @@ prefilter = '''
 matchesAny(attributes["path"], [`(?:^|/)(?:\.git|log|tmp)/|^(?:\./)?storage/`])
 '''
 
+filter = '''
+finding["secret"] in ["password", "password123", "new-password", "pässwörd", "postgres"]
+'''
+
 [extend]
 useDefault = true
