@@ -231,5 +231,18 @@ module Parsers
       assert_equal 241, shot.shot_data.brewdata["brewFlow"]["waterDispensedFlowSecond"].size
       assert_equal "Parsers::Beanconqueror", shot.shot_data.brewdata["parser"]
     end
+
+    test "ignores custom metrics and axes from Beanconqueror" do
+      payload = JSON.parse(File.read("test/files/beanconqueror_water_dispensed.json"))
+      custom_metrics = {"extraction" => payload["brewFlow"]["pressureFlow"].values_at(10, 100, 200).map { {"value" => 1.5, "timestamp" => it["timestamp"], "brew_time" => it["brew_time"]} }}
+      custom_axes = [{"key" => "extraction", "name" => "Extraction", "unit" => "bar", "colorLight" => "#000000", "colorDark" => "#ffffff"}]
+      payload["brewFlow"].merge!("customMetrics" => custom_metrics, "customAxes" => custom_axes)
+
+      shot = Shot.from_file(@user, JSON.generate(payload))
+      assert shot.valid?
+      assert_in_delta(24.209, shot.duration)
+      assert_equal custom_metrics, shot.shot_data.brewdata["brewFlow"]["customMetrics"]
+      assert_equal custom_axes, shot.shot_data.brewdata["brewFlow"]["customAxes"]
+    end
   end
 end

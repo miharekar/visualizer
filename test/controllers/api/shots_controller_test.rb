@@ -497,6 +497,26 @@ module Api
       assert_equal "17:18:21.961", response.parsed_body["brewdata"]["brewFlow"]["weight"].first["timestamp"]
     end
 
+    test "show shifts custom metric times for other viewers of users who hide them" do
+      hidden_user = FactoryBot.create(:user, :public, hide_shot_times: true)
+      json = JSON.parse(Rails.root.join("test/files/beanconqueror.json").read)
+      json["brewFlow"]["customMetrics"] = {"extraction" => [{"value" => 1.5, "timestamp" => "17:18:22.961", "brew_time" => "1.0"}]}
+      json["brewFlow"]["customAxes"] = [{"key" => "extraction", "name" => "Extraction", "unit" => "bar", "colorLight" => "#000000", "colorDark" => "#ffffff"}]
+      shot = Shot.from_file(hidden_user, json.to_json)
+      shot.public = true
+      shot.save!
+
+      get api_shot_url(shot), headers: auth_headers(user), as: :json
+      assert_response :success
+      brew_flow = response.parsed_body["brewdata"]["brewFlow"]
+      assert_equal "00:00:01.000", brew_flow["customMetrics"]["extraction"].first["timestamp"]
+      assert_equal json["brewFlow"]["customAxes"], brew_flow["customAxes"]
+
+      get api_shot_url(shot), headers: auth_headers(hidden_user), as: :json
+      assert_response :success
+      assert_equal "17:18:22.961", response.parsed_body["brewdata"]["brewFlow"]["customMetrics"]["extraction"].first["timestamp"]
+    end
+
     test "show drops unparseable brewflow timestamps and exported time keys for other viewers" do
       hidden_user = FactoryBot.create(:user, :public, hide_shot_times: true)
       json = JSON.parse(Rails.root.join("test/files/beanconqueror.json").read)

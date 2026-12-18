@@ -1,5 +1,7 @@
 module Parsers
   class Beanconqueror < Base
+    CUSTOM_FLOW_KEYS = %w[customMetrics customAxes].freeze
+
     def parse
       @start_time = Time.at(json.dig("brew", "config", "unix_timestamp").to_i).utc
       @profile_title = json.dig("preparation", "name").presence || "Beanconqueror"
@@ -62,7 +64,7 @@ module Parsers
     end
 
     memo_wise def extremes
-      brewdata["brewFlow"].filter_map do |_, values|
+      brewdata["brewFlow"].except(*CUSTOM_FLOW_KEYS).filter_map do |_, values|
         next if values.blank?
 
         [values.first, values.last].map { Time.strptime(it["timestamp"], "%H:%M:%S.%L") }

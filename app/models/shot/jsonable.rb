@@ -119,7 +119,7 @@ class Shot
     def brewdata_without_times(brewdata)
       brewdata = without_time_keys(brewdata)
       brew_flow = brewdata["brewFlow"]
-      samples = brew_flow.is_a?(Hash) ? brew_flow.values.flatten.select { it.is_a?(Hash) } : []
+      samples = brew_flow.is_a?(Hash) ? brew_flow.values.flat_map { it.is_a?(Hash) ? it.values : [it] }.flatten.select { it.is_a?(Hash) } : []
       offsets = samples.map { brew_flow_milliseconds(it["timestamp"]) }
       start = offsets.compact.min
       samples.zip(offsets).each do |sample, milliseconds|

@@ -96,6 +96,18 @@ class ParsedShotTest < ActiveSupport::TestCase
     assert_in_delta(3.2, parsed_shot.data["espresso_flow"][42])
   end
 
+  test "it ignores beanconqueror custom metrics and axes" do
+    payload = JSON.parse(File.read("test/files/beanconqueror_water_dispensed.json"))
+    expected = ShotChart::ParsedShot.new(Shot.from_file(build_stubbed(:user), JSON.generate(payload)))
+    payload["brewFlow"]["customMetrics"] = {"extraction" => payload["brewFlow"]["pressureFlow"].values_at(10, 100, 200).map { {"value" => 1.5, "timestamp" => it["timestamp"], "brew_time" => it["brew_time"]} }}
+    payload["brewFlow"]["customAxes"] = [{"key" => "extraction", "name" => "Extraction", "unit" => "bar", "colorLight" => "#000000", "colorDark" => "#ffffff"}]
+
+    parsed_shot = ShotChart::ParsedShot.new(Shot.from_file(build_stubbed(:user), JSON.generate(payload)))
+
+    assert_equal expected.timeframe, parsed_shot.timeframe
+    assert_equal expected.data, parsed_shot.data
+  end
+
   test "fahrenheit? should return true only if extra enable_fahrenheit is 1" do
     {1 => true, "1" => true, 0 => false, "0" => false, nil => false}.each do |value, expected|
       shot_data = ShotData.new(data: {"espresso_weight" => [0, 1]}, timeframe: [0, 1], extra: {"enable_fahrenheit" => value}.compact)

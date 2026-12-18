@@ -42,7 +42,7 @@ class ShotChart
     private
 
     def parse_brew_flow
-      brew_flow = shot.shot_data&.brewdata.try(:[], "brewFlow")
+      brew_flow = shot.shot_data&.brewdata.try(:[], "brewFlow")&.except(*Parsers::Beanconqueror::CUSTOM_FLOW_KEYS)
       return if brew_flow.blank?
 
       @timeframe = []
