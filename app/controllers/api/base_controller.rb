@@ -8,6 +8,7 @@ module Api
     AUTH_FAILURE_LIMIT = 10
     AUTH_IP_FAILURE_LIMIT = 50
     AUTH_FAILURE_PERIOD = 10.minutes
+    BASIC_AUTH_CACHE_TTL = 30.days
 
     class_attribute :public_api_reads, default: false, instance_accessor: false
 
@@ -53,14 +54,15 @@ module Api
 
       failure_key = auth_failure_key(email)
       ip_key = "api-auth-failures/#{request.remote_ip}"
-      if Access.count(failure_key, period: AUTH_FAILURE_PERIOD) >= AUTH_FAILURE_LIMIT || Access.count(ip_key, period: AUTH_FAILURE_PERIOD) >= AUTH_IP_FAILURE_LIMIT
+      counts = Access.counts([failure_key, ip_key], period: AUTH_FAILURE_PERIOD)
+      if counts[failure_key] >= AUTH_FAILURE_LIMIT || counts[ip_key] >= AUTH_IP_FAILURE_LIMIT
         @auth_retry_after = Access.bucket(AUTH_FAILURE_PERIOD).last
         return
       end
 
       user = User.authenticate_by(email:, password:)
       if user
-        Rails.cache.write(basic_auth_cache_key(user, password), true, expires_in: 1.hour)
+        Rails.cache.write(basic_auth_cache_key(user, password), true, expires_in: BASIC_AUTH_CACHE_TTL)
       else
         Access.hit(failure_key, period: AUTH_FAILURE_PERIOD)
         Access.hit(ip_key, period: AUTH_FAILURE_PERIOD)

@@ -100,6 +100,14 @@ class AccessTest < ActiveSupport::TestCase
     assert build(:shot, user: create(:user, :premium)).valid?
   end
 
+  test "counts reads multiple keys for a period in one lookup" do
+    Access.hit("k1", period: 10.minutes)
+    Access.hit("k1", period: 10.minutes)
+    Access.hit("k2", period: 10.minutes)
+
+    assert_equal({"k1" => 2, "k2" => 1, "k3" => 0}, Access.counts(%w[k1 k2 k3], period: 10.minutes))
+  end
+
   private
 
   def values(access)

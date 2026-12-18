@@ -20,10 +20,12 @@ module Api
       Rails.cache.clear
 
       calls = counting_bcrypt(user) do
-        2.times do
-          get api_me_url, headers: basic_headers(user.email, "password"), as: :json
-          assert_response :success
-        end
+        get api_me_url, headers: basic_headers(user.email, "password"), as: :json
+        assert_response :success
+
+        travel 2.hours
+        get api_me_url, headers: basic_headers(user.email, "password"), as: :json
+        assert_response :success
       end
 
       assert_equal 1, calls

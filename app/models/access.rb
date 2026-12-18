@@ -22,6 +22,13 @@ class Access
     Rails.cache.read("access/#{key}/#{window}").to_i
   end
 
+  def self.counts(keys, period:)
+    window, _ = bucket(period)
+    cache_keys = keys.index_with { "access/#{it}/#{window}" }
+    values = Rails.cache.read_multi(*cache_keys.values)
+    cache_keys.transform_values { values[it].to_i }
+  end
+
   def self.bucket(period, now: Time.current.to_i)
     window = now / period.to_i
     [window, (window + 1) * period.to_i - now]
