@@ -68,3 +68,34 @@ test("unexpected errors are still reported", async () => {
   assert.deepEqual(controller.notifications, ["passkey-error"])
   assert.deepEqual(globalThis.reportedErrors, [error])
 })
+
+const browserErrors = [new DOMException("Resident credentials or empty 'allowCredentials' lists are not supported at this time.", "NotSupportedError"), new DOMException("This is an invalid domain.", "SecurityError")]
+
+for (const error of browserErrors) {
+  test(`register shows an error without reporting ${error.name}`, async () => {
+    const controller = passkeys(error)
+
+    await controller.register()
+
+    assert.deepEqual(controller.notifications, ["passkey-error"])
+    assert.deepEqual(globalThis.reportedErrors, [])
+  })
+
+  test(`button sign in shows an error without reporting ${error.name}`, async () => {
+    const controller = passkeys(error)
+
+    await controller.buttonSignIn()
+
+    assert.deepEqual(controller.notifications, ["passkey-error"])
+    assert.deepEqual(globalThis.reportedErrors, [])
+  })
+
+  test(`conditional sign in stays silent on ${error.name}`, async () => {
+    const controller = passkeys(error)
+
+    await controller.signIn({ mediation: "conditional" })
+
+    assert.deepEqual(controller.notifications, [])
+    assert.deepEqual(globalThis.reportedErrors, [])
+  })
+}
