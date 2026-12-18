@@ -154,6 +154,16 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[title='Download this profile']", count: 0
   end
 
+  test "show renders shot details without chart when shot data has no chartable points" do
+    shot = create(:shot, :with_shot_data, user: @user, profile_title: "No Chart Shot", shot_data: ShotData.new(data: {}, timeframe: []))
+
+    get shot_url(shot)
+
+    assert_response :success
+    assert_includes response.body, "No Chart Shot"
+    assert_select "#shot-chart", count: 0
+  end
+
   test "shot links survive owner deletion without relating shots from other deleted users" do
     owner = create(:user)
     shot = create(:shot, user: owner)

@@ -33,12 +33,9 @@ class ShotsController < ApplicationController
 
   def show
     respond_to do |format|
-      format.html { @chart = ShotChart.new(@shot, Current.user) if @shot.shot_data }
+      format.html { @chart = build_chart(@shot) if @shot.shot_data }
       format.json { render_api_endpoint_error }
     end
-  rescue ShotChart::ParsedShot::NoData
-    flash[:alert] = "This shot does not have enough chart data to compare."
-    redirect_back_or_to default_path
   end
 
   def compare
@@ -233,5 +230,11 @@ class ShotsController < ApplicationController
     @shared_shot = SharedShot.find_or_initialize_by(shot: @shot, user: Current.user)
     @shared_shot.created_at = Time.current
     @shared_shot.save!
+  end
+
+  def build_chart(shot)
+    ShotChart.new(shot, Current.user)
+  rescue ShotChart::ParsedShot::NoData
+    nil
   end
 end
