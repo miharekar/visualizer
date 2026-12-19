@@ -1,7 +1,7 @@
 GEM
   remote: https://rubygems.org/
   specs:
-    action_policy (0.7.8)
+    action_policy (0.7.9)
       ruby-next-core (>= 1.0)
     action_text-trix (2.1.21)
       railties
@@ -102,7 +102,7 @@ GEM
     auth-sanitizer (0.2.7)
       version_gem (~> 1.1, >= 1.1.18)
     aws-eventstream (1.4.1)
-    aws-partitions (1.1323.0)
+    aws-partitions (1.1324.0)
     aws-sdk-core (3.277.0)
       aws-eventstream (~> 1, >= 1.4.1)
       aws-partitions (~> 1, >= 1.992.0)
@@ -188,13 +188,13 @@ GEM
       raabro (~> 1.4)
     globalid (1.5.0)
       activesupport (>= 6.1)
-    google-protobuf (4.37.0)
+    google-protobuf (4.37.1)
       rake (~> 13.3)
-    google-protobuf (4.37.0-aarch64-linux-gnu)
+    google-protobuf (4.37.1-aarch64-linux-gnu)
       rake (~> 13.3)
-    google-protobuf (4.37.0-arm64-darwin)
+    google-protobuf (4.37.1-arm64-darwin)
       rake (~> 13.3)
-    google-protobuf (4.37.0-x86_64-linux-gnu)
+    google-protobuf (4.37.1-x86_64-linux-gnu)
       rake (~> 13.3)
     hashdiff (2.0.0)
     hashie (6.1.0)
@@ -295,7 +295,7 @@ GEM
     net-http (0.11.1)
       net-protocol (>= 0.3.0)
       uri (>= 0.11.1)
-    net-imap (0.6.9)
+    net-imap (0.7.0)
       date
       net-protocol
     net-pop (0.1.2)
@@ -340,8 +340,8 @@ GEM
     omniauth-airtable (2.0.0)
       omniauth (~> 2.0)
       omniauth-oauth2 (>= 1.4.0, < 2.0)
-    omniauth-oauth2 (1.10.1)
-      oauth2 (>= 2.0.2, < 3)
+    omniauth-oauth2 (1.10.2)
+      oauth2 (>= 2.0.26, < 3)
       omniauth (~> 2.3, >= 2.3.1)
     omniauth-rails_csrf_protection (2.0.1)
       actionpack (>= 4.2)
