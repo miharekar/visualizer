@@ -9,6 +9,7 @@ class Shot < ApplicationRecord
   include VariableImageAttachment
 
   TASTING_ASSESSMENT_ATTRIBUTES = %i[fragrance aroma flavor aftertaste acidity bitterness sweetness mouthfeel].freeze
+  QUALITY_ASSESSMENT_ATTRIBUTES = %i[fragrance_quality aroma_quality flavor_quality aftertaste_quality acidity_quality sweetness_quality mouthfeel_quality overall_quality].freeze
   LIST_ATTRIBUTES = %i[id user_id start_time updated_at profile_title bean_weight drink_weight drink_tds drink_ey espresso_enjoyment barista bean_brand bean_type duration grinder_model grinder_setting].freeze
 
   belongs_to :user, optional: true, touch: true
@@ -30,9 +31,12 @@ class Shot < ApplicationRecord
   validates :duration, numericality: {greater_than_or_equal_to: 0, less_than_or_equal_to: Float::MAX}, allow_nil: true, on: :manual_edit, if: -> { manual? && duration_came_from_user? }
   validates :espresso_enjoyment, numericality: {only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 100}, allow_nil: true, on: :manual_edit, if: :espresso_enjoyment_came_from_user?
   validates(*TASTING_ASSESSMENT_ATTRIBUTES, numericality: {only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 15}, allow_nil: true)
+  validates(*QUALITY_ASSESSMENT_ATTRIBUTES, numericality: {only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 9}, allow_nil: true)
   validates_variable_image :image
   validate :daily_limit, on: :create
   validate :coffee_bag_owned_by_user, if: -> { coffee_bag_id_changed? || user_id_changed? }
+
+  normalizes(*QUALITY_ASSESSMENT_ATTRIBUTES, with: -> { it unless it.zero? })
 
   before_validation :refresh_coffee_bag_fields, if: -> { coffee_bag_id_changed? || canonical_coffee_bag_id_changed? }
   broadcasts_to ->(shot) { [shot.user, :shots] }, inserts_by: :prepend, locals: {user_override: true}
@@ -48,7 +52,7 @@ class Shot < ApplicationRecord
 
   def self.editable_attributes(user)
     allowed = [:profile_title, :barista, :bean_weight, :canonical_coffee_bag_id, *Parsers::Base::EXTRA_DATA_METHODS]
-    allowed += [:image, :private_notes, *TASTING_ASSESSMENT_ATTRIBUTES, :tag_list, {tag_list: [], metadata: user.shot_metadata_fields}] if user.premium?
+    allowed += [:image, :private_notes, *TASTING_ASSESSMENT_ATTRIBUTES, *QUALITY_ASSESSMENT_ATTRIBUTES, :tag_list, {tag_list: [], metadata: user.shot_metadata_fields}] if user.premium?
     allowed << :coffee_bag_id if user.coffee_management_enabled?
     allowed
   end
@@ -126,6 +130,12 @@ class Shot < ApplicationRecord
     coffee_bag.freezer.days(up_to: start_time.to_date) if coffee_bag
   end
 
+  # SCA Standard 104-2024 cupping score, from the eight 1–9 impression of quality ratings, rounded to the nearest 0.25
+  def quality_score
+    ratings = QUALITY_ASSESSMENT_ATTRIBUTES.map { public_send(it) }
+    ((0.65625 * ratings.sum + 52.75) * 4).round / 4.0 if ratings.all?
+  end
+
   def tag_list=(value)
     return unless user.premium?
 
@@ -180,8 +190,11 @@ end
 #
 #  id                      :uuid             not null, primary key
 #  acidity                 :integer
+#  acidity_quality         :integer
 #  aftertaste              :integer
+#  aftertaste_quality      :integer
 #  aroma                   :integer
+#  aroma_quality           :integer
 #  barista                 :string
 #  bean_brand              :string
 #  bean_notes              :text
@@ -195,12 +208,16 @@ end
 #  espresso_enjoyment      :integer
 #  espresso_notes          :text
 #  flavor                  :integer
+#  flavor_quality          :integer
 #  fragrance               :integer
+#  fragrance_quality       :integer
 #  grinder_model           :string
 #  grinder_setting         :string
 #  has_profile             :boolean          default(FALSE), not null
 #  metadata                :jsonb
 #  mouthfeel               :integer
+#  mouthfeel_quality       :integer
+#  overall_quality         :integer
 #  parser                  :string
 #  private_notes           :text
 #  profile_title           :string
@@ -210,6 +227,7 @@ end
 #  sha                     :string           not null
 #  start_time              :datetime         not null
 #  sweetness               :integer
+#  sweetness_quality       :integer
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null
 #  airtable_id             :string

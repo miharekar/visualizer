@@ -7,7 +7,8 @@
 <% end %>
 <% tasting_series = [tasting_assessment_series(@shot, name: @shot.profile_title.presence || "Shot")].compact %>
 <%= render "shot_header_row" %>
-<% show_tasting_assessment = tasting_series.any? %>
+<% quality_series = [quality_assessment_series(@shot, name: @shot.profile_title.presence || "Shot")].compact %>
+<% show_tasting_assessment = tasting_series.any? || quality_series.any? %>
 <% show_image = @shot.image.attached? && @shot.image.variable? %>
 <% width_class = (show_tasting_assessment || show_image) ? "md:w-full" : "md:w-2/3" %>
 <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -38,7 +39,15 @@
     <% if show_tasting_assessment || show_image %>
       <div class="mt-3 md:mt-0 md:ml-3 md:w-1/2">
         <% if show_tasting_assessment %>
-          <%= render "tasting_assessment", categories: tasting_assessment_categories, series: tasting_series %>
+          <% if tasting_series.any? %>
+            <% if quality_series.any? %>
+              <h3 class="text-l dark:text-neutral-300">Intensity</h3>
+            <% end %>
+            <%= render "tasting_assessment", categories: tasting_assessment_categories, series: tasting_series %>
+          <% end %>
+          <% if quality_series.any? %>
+            <%= render "quality_assessment", series: quality_series, scores: {nil => quality_score_text(@shot)}.compact %>
+          <% end %>
         <% end %>
         <% if show_image %>
           <%= link_to @shot.image, target: "_blank" do %>

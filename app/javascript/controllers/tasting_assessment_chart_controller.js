@@ -5,7 +5,7 @@ import { getColors } from "helpers/shot_chart_helpers"
 
 export default class extends Controller {
   static targets = ["chart"]
-  static values = { categories: Array, series: Array, showLegend: Boolean }
+  static values = { categories: Array, series: Array, showLegend: Boolean, min: { type: Number, default: 0 }, max: { type: Number, default: 15 }, tickInterval: { type: Number, default: 5 } }
 
   connect() {
     this.handleColorSchemeChange = this.handleColorSchemeChange.bind(this)
@@ -46,9 +46,9 @@ export default class extends Controller {
         gridLineColor: colors.gridLine
       },
       yAxis: {
-        min: 0,
-        max: 15,
-        tickInterval: 5,
+        min: this.minValue,
+        max: this.maxValue,
+        tickInterval: this.tickIntervalValue,
         gridLineInterpolation: "polygon",
         lineWidth: 0,
         gridLineColor: colors.gridLine,

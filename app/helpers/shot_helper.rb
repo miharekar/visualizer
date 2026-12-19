@@ -29,6 +29,43 @@ module ShotHelper
     {name:, data: values}
   end
 
+  def quality_assessment_categories
+    Shot::QUALITY_ASSESSMENT_ATTRIBUTES.map { quality_assessment_label(it) }
+  end
+
+  def quality_assessment_label(attribute)
+    attribute.to_s.delete_suffix("_quality").humanize
+  end
+
+  def quality_assessment_series(shot, name:)
+    values = Shot::QUALITY_ASSESSMENT_ATTRIBUTES.map { shot.public_send(it) }
+    {name:, data: values} if values.any?
+  end
+
+  def quality_ratings
+    ["Extremely low", "Very low", "Moderately low", "Slightly low", "Neither high nor low", "Slightly high", "Moderately high", "Very high", "Extremely high"]
+  end
+
+  def quality_rating_text(value)
+    if value
+      "#{value} · #{quality_ratings[value - 1]}"
+    else
+      "Not rated"
+    end
+  end
+
+  def quality_score_text(shot)
+    format("%.2f", shot.quality_score) if shot.quality_score
+  end
+
+  def assessment_changes(base, comparison, attributes)
+    attributes.filter_map do |attribute|
+      before = base.public_send(attribute)
+      after = comparison.public_send(attribute)
+      {attribute:, before:, after:, change: (after - before if before && after)} if before || after
+    end
+  end
+
   def metadata_pair(key, value)
     value = brewdata_input_value(value)
     return unless value

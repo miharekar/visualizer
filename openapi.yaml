@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Visualizer API
-  version: "2.0.0"
+  version: "2.1.0"
   description: |
     REST API for Visualizer: upload and read espresso shots, and manage roasters and coffee bags.
 
@@ -44,7 +44,7 @@ info:
 
     ## Premium
 
-    Premium is required to create, update, or delete roasters and coffee bags, and to set shot tags, tasting scores, private notes, metadata, and images.
+    Premium is required to create, update, or delete roasters and coffee bags, and to set shot tags, tasting and quality scores, private notes, metadata, and images.
 
     ## Plans
 
@@ -1385,6 +1385,25 @@ components:
           $ref: "#/components/schemas/TastingScore"
         mouthfeel:
           $ref: "#/components/schemas/TastingScore"
+        fragrance_quality:
+          $ref: "#/components/schemas/QualityScore"
+        aroma_quality:
+          $ref: "#/components/schemas/QualityScore"
+        flavor_quality:
+          $ref: "#/components/schemas/QualityScore"
+        aftertaste_quality:
+          $ref: "#/components/schemas/QualityScore"
+        acidity_quality:
+          $ref: "#/components/schemas/QualityScore"
+        sweetness_quality:
+          $ref: "#/components/schemas/QualityScore"
+        mouthfeel_quality:
+          $ref: "#/components/schemas/QualityScore"
+        overall_quality:
+          $ref: "#/components/schemas/QualityScore"
+        quality_score:
+          type: number
+          description: SCA CVA cupping score (SCA Standard 104-2024), from 58 to 100 in steps of 0.25. Only included when all eight quality ratings are set.
         tags:
           type: array
           items:
@@ -1583,6 +1602,25 @@ components:
               $ref: "#/components/schemas/TastingScore"
             mouthfeel:
               $ref: "#/components/schemas/TastingScore"
+            fragrance_quality:
+              $ref: "#/components/schemas/QualityScore"
+            aroma_quality:
+              $ref: "#/components/schemas/QualityScore"
+            flavor_quality:
+              $ref: "#/components/schemas/QualityScore"
+            aftertaste_quality:
+              $ref: "#/components/schemas/QualityScore"
+            acidity_quality:
+              $ref: "#/components/schemas/QualityScore"
+            sweetness_quality:
+              $ref: "#/components/schemas/QualityScore"
+            mouthfeel_quality:
+              $ref: "#/components/schemas/QualityScore"
+            overall_quality:
+              $ref: "#/components/schemas/QualityScore"
+            quality_score:
+              type: number
+              description: SCA CVA cupping score (SCA Standard 104-2024), from 58 to 100 in steps of 0.25. Only included when all eight quality ratings are set.
             tags:
               type: array
               items:
@@ -1607,6 +1645,12 @@ components:
       type: integer
       minimum: 0
       maximum: 15
+
+    QualityScore:
+      type: integer
+      minimum: 1
+      maximum: 9
+      description: Impression of quality on the SCA CVA 9-point affective scale, where 5 is neither high nor low.
 
     ShotMetadata:
       type: object
@@ -1728,6 +1772,22 @@ components:
               $ref: "#/components/schemas/TastingScoreInput"
             mouthfeel:
               $ref: "#/components/schemas/TastingScoreInput"
+            fragrance_quality:
+              $ref: "#/components/schemas/QualityScoreInput"
+            aroma_quality:
+              $ref: "#/components/schemas/QualityScoreInput"
+            flavor_quality:
+              $ref: "#/components/schemas/QualityScoreInput"
+            aftertaste_quality:
+              $ref: "#/components/schemas/QualityScoreInput"
+            acidity_quality:
+              $ref: "#/components/schemas/QualityScoreInput"
+            sweetness_quality:
+              $ref: "#/components/schemas/QualityScoreInput"
+            mouthfeel_quality:
+              $ref: "#/components/schemas/QualityScoreInput"
+            overall_quality:
+              $ref: "#/components/schemas/QualityScoreInput"
             tag_list:
               description: Premium. Replaces all tags. An array or a comma-separated string; send an empty array to remove all tags. Names are lowercased, and characters other than letters, digits, spaces, `_`, and `-` are removed.
               oneOf:
@@ -1748,6 +1808,12 @@ components:
       description: Premium.
       minimum: 0
       maximum: 15
+
+    QualityScoreInput:
+      type: [integer, "null"]
+      description: Premium. Impression of quality from 1 to 9. Send `0` or `null` to clear it.
+      minimum: 0
+      maximum: 9
 
     ShotMultipartRequest:
       type: object

@@ -44,7 +44,7 @@ class Shot
       json["bean_notes"] = rich_text_html(:bean_notes)
       json["espresso_notes"] = rich_text_html(:espresso_notes)
       add_brew_data(json) if with_data
-      json.merge(visualizer_attributes.slice(*%i[start_time updated_at user_name metadata tags profile_url image_url roaster_id coffee_bag_id private_notes fragrance aroma flavor aftertaste acidity bitterness sweetness mouthfeel]))
+      json.merge(visualizer_attributes.slice(*%i[start_time updated_at user_name metadata tags profile_url image_url roaster_id coffee_bag_id private_notes fragrance aroma flavor aftertaste acidity bitterness sweetness mouthfeel fragrance_quality aroma_quality flavor_quality aftertaste_quality acidity_quality sweetness_quality mouthfeel_quality overall_quality quality_score]))
     end
 
     def profile_file(format)
@@ -80,6 +80,15 @@ class Shot
         bitterness:,
         sweetness:,
         mouthfeel:,
+        fragrance_quality:,
+        aroma_quality:,
+        flavor_quality:,
+        aftertaste_quality:,
+        acidity_quality:,
+        sweetness_quality:,
+        mouthfeel_quality:,
+        overall_quality:,
+        quality_score:,
         espresso_notes: serialized_note(:espresso_notes, format: notes_format),
         bean_notes: serialized_note(:bean_notes, format: notes_format),
         barista:,

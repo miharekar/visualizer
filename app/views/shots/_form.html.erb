@@ -125,6 +125,30 @@
               <% end %>
             </div>
           </div>
+          <div data-controller="quality-assessment" data-quality-assessment-ratings-value="<%= quality_ratings.to_json %>">
+            <h3 class="standard-label">Quality assessment</h3>
+            <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+              Your impression of quality on the 9-point scale of the
+              <a href="https://sca.coffee/sca-news/cva-in-action-affective-9mt5m" target="_blank" class="standard-link">SCA CVA Affective</a> assessment, where 5 is neither high nor low.
+              Leave a slider at 0 to skip it. Rate all eight to get a CVA score.
+            </p>
+            <div class="mt-4 grid grid-cols-6 gap-6">
+              <% Shot::QUALITY_ASSESSMENT_ATTRIBUTES.each do |attribute| %>
+                <div class="col-span-6 sm:col-span-3">
+                  <%= shot_copyable_label(f, attribute, quality_assessment_label(attribute)) do %>
+                    <span class="text-sm text-neutral-500 dark:text-neutral-400" data-quality-assessment-target="value"><%= quality_rating_text(@shot.public_send(attribute)) %></span>
+                  <% end %>
+                  <%= f.range_field attribute, in: 0..9, value: @shot.public_send(attribute) || 0, class: "mt-3 w-full accent-oxford-blue-600 dark:accent-oxford-blue-500", data: { action: "input->quality-assessment#update", quality_assessment_target: "slider" } %>
+                  <div class="flex justify-between px-1 text-xs text-neutral-500 dark:text-neutral-400">
+                    <span>–</span>
+                    <% (1..9).each do |rating| %>
+                      <span><%= rating %></span>
+                    <% end %>
+                  </div>
+                </div>
+              <% end %>
+            </div>
+          </div>
           <% if Current.user.shot_metadata_fields.any? %>
             <%= f.fields_for :metadata do |mf| %>
               <div class="grid grid-cols-6 gap-6">
