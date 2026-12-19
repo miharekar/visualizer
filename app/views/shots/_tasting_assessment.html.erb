@@ -3,7 +3,10 @@
     data-controller="tasting-assessment-chart"
     data-tasting-assessment-chart-categories-value="<%= categories.to_json %>"
     data-tasting-assessment-chart-series-value="<%= series.to_json %>"
-    data-tasting-assessment-chart-show-legend-value="<%= local_assigns.fetch(:show_legend, false) %>">
+    data-tasting-assessment-chart-show-legend-value="<%= local_assigns.fetch(:show_legend, false) %>"
+    data-tasting-assessment-chart-min-value="<%= local_assigns.fetch(:min, 0) %>"
+    data-tasting-assessment-chart-max-value="<%= local_assigns.fetch(:max, 15) %>"
+    data-tasting-assessment-chart-tick-interval-value="<%= local_assigns.fetch(:tick_interval, 5) %>">
     <div class="h-64" data-tasting-assessment-chart-target="chart"></div>
   </div>
 </div>

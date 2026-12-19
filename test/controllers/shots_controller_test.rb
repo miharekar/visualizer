@@ -134,6 +134,56 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "<p>Balanced</p>", @shot.rich_text_html(:espresso_notes)
   end
 
+  test "show renders the quality chart and CVA score" do
+    @shot.update!(fragrance_quality: 7, aroma_quality: 7, flavor_quality: 8, aftertaste_quality: 6, acidity_quality: 7, sweetness_quality: 8, mouthfeel_quality: 6, overall_quality: 7)
+
+    get shot_url(@shot)
+
+    assert_response :success
+    assert_select "[data-tasting-assessment-chart-max-value='9']"
+    assert_select "p", text: /CVA score\s+89.50/
+  end
+
+  test "show has no quality chart without quality ratings" do
+    @shot.update!(fragrance: 8)
+
+    get shot_url(@shot)
+
+    assert_response :success
+    assert_select "[data-tasting-assessment-chart-max-value='15']"
+    assert_select "[data-tasting-assessment-chart-max-value='9']", count: 0
+  end
+
+  test "compare lists intensity and quality changes" do
+    @shot.update!(fragrance: 6, overall_quality: 5)
+    comparison = create(:shot, user: @user, fragrance: 9, overall_quality: 7)
+
+    get "/shots/#{@shot.id}/compare/#{comparison.id}"
+
+    assert_response :success
+    assert_select "td", text: "Fragrance intensity (0–15)"
+    assert_select "td", text: "Overall quality (1–9)"
+    assert_select "td", text: "+3"
+    assert_select "td", text: "+2"
+  end
+
+  test "edit form has a slider for each quality rating" do
+    get edit_shot_url(@shot)
+
+    assert_response :success
+    Shot::QUALITY_ASSESSMENT_ATTRIBUTES.each { assert_select "input[type=range][name='shot[#{it}]'][max='9']" }
+  end
+
+  test "update saves quality ratings and treats zero as not rated" do
+    @shot.update!(aroma_quality: 4)
+
+    patch shot_url(@shot), params: {shot: {fragrance_quality: "8", aroma_quality: "0"}}
+
+    assert_redirected_to shot_url(@shot)
+    assert_equal 8, @shot.reload.fragrance_quality
+    assert_nil @shot.aroma_quality
+  end
+
   test "manual shots can be compared without charts" do
     comparison = create(:shot, user: @user, bean_weight: "18", duration: 30)
     get "/shots/#{@shot.id}/compare/#{comparison.id}"

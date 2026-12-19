@@ -1,0 +1,14 @@
+<div>
+  <div class="flex items-baseline justify-between gap-2">
+    <h3 class="text-l dark:text-neutral-300">Quality</h3>
+    <% if scores.any? %>
+      <p class="text-sm text-neutral-500 dark:text-neutral-400">
+        CVA score
+        <% scores.each do |label, score| %>
+          <span class="ml-1"><%= label %> <span class="font-medium text-neutral-900 dark:text-neutral-100"><%= score %></span></span>
+        <% end %>
+      </p>
+    <% end %>
+  </div>
+  <%= render "tasting_assessment", categories: quality_assessment_categories, series:, show_legend: local_assigns.fetch(:show_legend, false), min: 1, max: 9, tick_interval: 2 %>
+</div>

@@ -286,6 +286,31 @@ module Api
       assert_equal 8, json_response["mouthfeel"]
     end
 
+    test "show returns quality assessment data and score when present" do
+      shot = FactoryBot.create(:shot, user:, fragrance_quality: 7, aroma_quality: 7, flavor_quality: 8, aftertaste_quality: 6, acidity_quality: 7, sweetness_quality: 8, mouthfeel_quality: 6, overall_quality: 7)
+
+      get api_shot_url(shot), headers: auth_headers(user), as: :json
+      assert_response :success
+
+      json_response = response.parsed_body
+      assert_equal 7, json_response["fragrance_quality"]
+      assert_equal 8, json_response["flavor_quality"]
+      assert_equal 7, json_response["overall_quality"]
+      assert_in_delta 89.5, json_response["quality_score"]
+    end
+
+    test "show leaves out the quality score when a quality rating is missing" do
+      shot = FactoryBot.create(:shot, user:, fragrance_quality: 7, overall_quality: 7)
+
+      get api_shot_url(shot), headers: auth_headers(user), as: :json
+      assert_response :success
+
+      json_response = response.parsed_body
+      assert_equal 7, json_response["fragrance_quality"]
+      assert_not json_response.key?("aroma_quality")
+      assert_not json_response.key?("quality_score")
+    end
+
     test "show returns shot data in beanconqueror format" do
       shot = FactoryBot.create(:shot, user:, bean_notes: "<p><strong>Chocolate</strong></p>")
 
@@ -870,6 +895,38 @@ module Api
       assert_equal 6, shot.bitterness
       assert_equal 8, shot.sweetness
       assert_equal 13, shot.mouthfeel
+    end
+
+    test "update allows quality assessment fields for premium users" do
+      premium_user = FactoryBot.create(:user, :premium)
+      shot = FactoryBot.create(:shot, user: premium_user, aroma_quality: 4)
+
+      patch api_shot_url(shot), headers: auth_headers(premium_user), params: {shot: {fragrance_quality: 9, aroma_quality: 0, overall_quality: 5}}, as: :json
+
+      assert_response :success
+      shot.reload
+      assert_equal 9, shot.fragrance_quality
+      assert_nil shot.aroma_quality
+      assert_equal 5, shot.overall_quality
+    end
+
+    test "update rejects quality ratings outside the 9-point scale" do
+      premium_user = FactoryBot.create(:user, :premium)
+      shot = FactoryBot.create(:shot, user: premium_user)
+
+      patch api_shot_url(shot), headers: auth_headers(premium_user), params: {shot: {overall_quality: 10}}, as: :json
+
+      assert_response :unprocessable_content
+      assert_nil shot.reload.overall_quality
+    end
+
+    test "update rejects quality assessment fields for non-premium users" do
+      shot = FactoryBot.create(:shot, user:)
+
+      patch api_shot_url(shot), headers: auth_headers(user), params: {shot: {overall_quality: 7}}, as: :json
+
+      assert_response :bad_request
+      assert_nil shot.reload.overall_quality
     end
 
     test "update rejects shot metadata fields for non-premium users" do

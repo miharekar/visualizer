@@ -206,6 +206,21 @@ module Airtable
       assert_requested(stub)
     end
 
+    test "it uploads quality assessment fields to airtable" do
+      Shot.find(@shot.id).update!(fragrance_quality: 7, overall_quality: 8)
+      assert_enqueued_with(job: AirtableUploadRecordJob, args: [@shot], queue: "default")
+
+      stub = stub_request(:patch, "https://api.airtable.com/v0/#{@identity.airtable_info.base_id}/#{@identity.airtable_info.tables["Shots"]["id"]}/#{@shot.airtable_id}")
+        .with(headers: {"Authorization" => "Bearer #{@identity.token}", "Content-Type" => "application/json"}) do
+          body = JSON.parse(it.body)
+          assert_equal 7, body["fields"]["Fragrance quality"]
+          assert_equal 8, body["fields"]["Overall quality"]
+        end.to_return(status: 200, body: {id: @shot.airtable_id}.to_json)
+
+      perform_enqueued_jobs
+      assert_requested(stub)
+    end
+
     test "it uploads notes as plain text" do
       @shot.update!(bean_notes: "<p><strong>Sweet</strong><br>Floral</p>")
 

@@ -25,6 +25,50 @@ class ShotTest < ActiveSupport::TestCase
     end
   end
 
+  test "quality score follows the SCA CVA affective formula" do
+    shot = build(:shot)
+
+    Shot::QUALITY_ASSESSMENT_ATTRIBUTES.each { shot.public_send("#{it}=", 9) }
+    assert_in_delta 100.0, shot.quality_score
+
+    Shot::QUALITY_ASSESSMENT_ATTRIBUTES.each { shot.public_send("#{it}=", 5) }
+    assert_in_delta 79.0, shot.quality_score
+
+    Shot::QUALITY_ASSESSMENT_ATTRIBUTES.each { shot.public_send("#{it}=", 1) }
+    assert_in_delta 58.0, shot.quality_score
+  end
+
+  test "quality score rounds to the nearest quarter like the SCA two-way table" do
+    shot = build(:shot, fragrance_quality: 1, aroma_quality: 1, flavor_quality: 1, aftertaste_quality: 1, acidity_quality: 1, sweetness_quality: 1, mouthfeel_quality: 3, overall_quality: 3)
+    assert_in_delta 60.75, shot.quality_score
+
+    shot.overall_quality = 4
+    assert_in_delta 61.25, shot.quality_score
+  end
+
+  test "quality score is nil until all eight quality ratings are set" do
+    shot = build(:shot, fragrance_quality: 7, aroma_quality: 7, flavor_quality: 7, aftertaste_quality: 7, acidity_quality: 7, sweetness_quality: 7, mouthfeel_quality: 7)
+    assert_nil shot.quality_score
+
+    shot.overall_quality = 7
+    assert_in_delta 89.5, shot.quality_score
+  end
+
+  test "quality ratings must be on the 9-point scale" do
+    shot = build(:shot, overall_quality: 10)
+    assert_not shot.valid?
+    assert_includes shot.errors[:overall_quality], "must be less than or equal to 9"
+
+    shot.overall_quality = 9
+    assert shot.valid?
+  end
+
+  test "a zero quality rating means not rated" do
+    shot = build(:shot, overall_quality: "0")
+    assert_nil shot.overall_quality
+    assert shot.valid?
+  end
+
   test "can have multiple tags" do
     user = create(:user)
     shot = create(:shot, user:)

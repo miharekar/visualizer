@@ -2,6 +2,12 @@
   tasting_assessment_series(@shot, name: "Base"),
   tasting_assessment_series(@comparison, name: "Comparison")
 ].compact %>
+<% quality_series = [
+  quality_assessment_series(@shot, name: "Base"),
+  quality_assessment_series(@comparison, name: "Comparison")
+].compact %>
+<% quality_scores = {"Base" => quality_score_text(@shot), "Comparison" => quality_score_text(@comparison)}.compact %>
+<% assessment_changes = assessment_changes(@shot, @comparison, Shot::TASTING_ASSESSMENT_ATTRIBUTES + Shot::QUALITY_ASSESSMENT_ATTRIBUTES) %>
 <div class="bg-white shadow dark:bg-neutral-900">
   <div class="mx-auto flex max-w-7xl items-center px-4 py-6 sm:px-6 lg:px-8">
     <%= render "copy_url" %>
@@ -19,8 +25,23 @@
     </div>
   </div>
 </div>
-<% if tasting_series.any? %>
-  <%= render "tasting_assessment", categories: tasting_assessment_categories, series: tasting_series, show_legend: true %>
+<% if tasting_series.any? || quality_series.any? %>
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-col gap-6 md:flex-row">
+      <% if tasting_series.any? %>
+        <div class="flex-1">
+          <h3 class="text-l dark:text-neutral-300">Intensity</h3>
+          <%= render "tasting_assessment", categories: tasting_assessment_categories, series: tasting_series, show_legend: true %>
+        </div>
+      <% end %>
+      <% if quality_series.any? %>
+        <div class="flex-1">
+          <%= render "quality_assessment", series: quality_series, scores: quality_scores, show_legend: true %>
+        </div>
+      <% end %>
+    </div>
+    <%= render "assessment_changes", changes: assessment_changes %>
+  </div>
 <% end %>
 <% if @chart&.has_data? %>
   <div data-controller="shot-charts"

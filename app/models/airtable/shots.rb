@@ -7,6 +7,7 @@ module Airtable
       espresso_enjoyment profile_title duration barista bean_weight drink_weight grinder_model grinder_setting
       bean_brand bean_type roast_date roast_level drink_tds drink_ey bean_notes espresso_notes private_notes
       fragrance aroma flavor aftertaste acidity bitterness sweetness mouthfeel
+      fragrance_quality aroma_quality flavor_quality aftertaste_quality acidity_quality sweetness_quality mouthfeel_quality overall_quality
     ].index_by { it.to_s.humanize }
     OUTBOUND_ONLY_FIELDS = %w[bean_notes espresso_notes private_notes].index_by { it.humanize }.freeze
     INBOUND_FIELDS = STANDARD_FIELDS.except(*OUTBOUND_ONLY_FIELDS.keys).freeze
@@ -23,7 +24,15 @@ module Airtable
       "acidity" => {type: "number", options: {precision: 0}},
       "bitterness" => {type: "number", options: {precision: 0}},
       "sweetness" => {type: "number", options: {precision: 0}},
-      "mouthfeel" => {type: "number", options: {precision: 0}}
+      "mouthfeel" => {type: "number", options: {precision: 0}},
+      "fragrance_quality" => {type: "number", options: {precision: 0}},
+      "aroma_quality" => {type: "number", options: {precision: 0}},
+      "flavor_quality" => {type: "number", options: {precision: 0}},
+      "aftertaste_quality" => {type: "number", options: {precision: 0}},
+      "acidity_quality" => {type: "number", options: {precision: 0}},
+      "sweetness_quality" => {type: "number", options: {precision: 0}},
+      "mouthfeel_quality" => {type: "number", options: {precision: 0}},
+      "overall_quality" => {type: "number", options: {precision: 0}}
     }.freeze
 
     private

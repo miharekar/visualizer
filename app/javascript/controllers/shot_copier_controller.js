@@ -42,7 +42,7 @@ export default class extends Controller {
   }
 
   fillFormFields(data) {
-    const fields = ["barista", "bean_weight", "drink_weight", "grinder_model", "grinder_setting", "bean_brand", "bean_type", "roast_date", "roast_level", "espresso_notes", "bean_notes", "private_notes", "fragrance", "aroma", "flavor", "aftertaste", "acidity", "bitterness", "sweetness", "mouthfeel"]
+    const fields = ["barista", "bean_weight", "drink_weight", "grinder_model", "grinder_setting", "bean_brand", "bean_type", "roast_date", "roast_level", "espresso_notes", "bean_notes", "private_notes", "fragrance", "aroma", "flavor", "aftertaste", "acidity", "bitterness", "sweetness", "mouthfeel", "fragrance_quality", "aroma_quality", "flavor_quality", "aftertaste_quality", "acidity_quality", "sweetness_quality", "mouthfeel_quality", "overall_quality"]
     fields.forEach(field => this.setFieldValue(`shot[${field}]`, data[field]))
 
     if (data.metadata) {
