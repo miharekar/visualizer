@@ -22,7 +22,7 @@ class PremiumControllerTest < ActionDispatch::IntegrationTest
     assert_select "#limits tbody tr" do |rows|
       assert_equal [
         ["10", "Unlimited"], ["1 month", "All time"], ["2 weeks", "All time"],
-        ["10", "100"], ["50", "500"], ["200", "Unlimited"]
+        ["10", "100"], ["50", "500"], ["200", "Unlimited"], ["1", "Unlimited"], ["—", "Included"]
       ], rows.map { |row| row.css("td").map(&:text) }
     end
   end

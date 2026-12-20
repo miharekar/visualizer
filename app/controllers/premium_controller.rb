@@ -19,6 +19,7 @@ class PremiumController < ApplicationController
       "Add photos to your shots",
       "Upload as many shots as you like",
       "Use the API with higher limits and unlimited daily reads",
+      "Create unlimited personal access tokens and register OAuth apps",
       "Support Visualizer's development and keep the coffee flowing"
     ]
     @plan_limits = [
@@ -27,7 +28,9 @@ class PremiumController < ApplicationController
       ["Community and public profiles", free.community_window.inspect, "All time"],
       ["API requests per minute", free.per_minute, premium.per_minute],
       ["API requests per 10 minutes", free.per_ten_minutes, premium.per_ten_minutes],
-      ["API reads per day", free.daily_reads, "Unlimited"]
+      ["API reads per day", free.daily_reads, "Unlimited"],
+      ["Personal access tokens", "1", "Unlimited"],
+      ["OAuth apps", "—", "Included"]
     ]
 
     respond_to do |format|

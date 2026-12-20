@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Visualizer API
-  version: "2.0.0"
+  version: "2.1.0"
   description: |
     REST API for Visualizer: upload and read espresso shots, and manage roasters and coffee bags.
 
@@ -9,12 +9,13 @@ info:
 
     | Method | Use for |
     | --- | --- |
-    | OAuth 2.0 authorization code flow | Apps that other people use. Register an app at https://visualizer.coffee/oauth/applications after signing in. |
-    | HTTP Basic (email and password) | Personal scripts and local tooling. |
+    | OAuth 2.0 authorization code flow | Apps that other people use. Register an app at https://visualizer.coffee/oauth/applications after signing in. Requires Premium. |
+    | Personal access token (Bearer) | Personal scripts and local tools. Create one in your profile settings (https://visualizer.coffee/profile/edit) with the scopes you choose (30-day, 90-day, or 1-year expiration). Every account gets one active token; more require Premium. |
+    | HTTP Basic (email and password) | Simple personal scripts. Prefer a personal access token instead. |
 
-    Use OAuth for anything you distribute, so your app never handles Visualizer passwords. Access tokens expire after one week; use the refresh token to get a new one.
+    Use OAuth for anything you distribute, so your app never handles Visualizer passwords. Access tokens expire after one week; use the refresh token to get a new one. People who use your app don't need Premium.
 
-    Send OAuth access tokens in the `Authorization: Bearer` header. Query-string and form parameters such as `access_token` aren't accepted.
+    Send OAuth access tokens and personal access tokens in the `Authorization: Bearer` header. Personal access tokens are only shown once when created, and can be revoked anytime in your profile settings. Query-string and form parameters such as `access_token` aren't accepted.
 
     PKCE (RFC 7636) is supported and optional, S256 only. Send `code_challenge` and `code_challenge_method=S256` to `/oauth/authorize`, then `code_verifier` to `/oauth/token`. Once you send a challenge, the token request needs the verifier. Mobile, desktop and browser apps can't keep a secret, so register them as non-confidential and use PKCE.
 
@@ -41,6 +42,18 @@ info:
     - Errors are JSON objects such as `{"error": "Coffee bag not found"}`. The exceptions are `401` responses and `403` responses caused by a missing OAuth scope: their body is empty, and OAuth errors are explained in the `WWW-Authenticate` header.
     - `image_url` values are signed links that expire after 5 minutes. Fetch the resource again for a fresh link instead of storing one.
     - Lists are paginated with the `page` and `items` parameters and include a `paging` object.
+
+    ## OAuth apps and personal access tokens
+
+    Every account can have one active personal access token (30-day, 90-day, or 1-year expiration). Premium is required to have more than one active token, or to register and edit OAuth apps. Developers who already had OAuth app access keep it without Premium, while following the standard personal access token limit.
+
+    If your Premium subscription ends, your OAuth apps keep working for a 14-day grace period, then pause until you renew. Personal access tokens aren't affected and keep working until they expire or you revoke them. Nothing is deleted, and renewing restores everything immediately.
+
+    While an OAuth app is paused (its tokens never fall back to anonymous access):
+
+    - API requests using the app's tokens return `403` with `error` only.
+    - `/oauth/authorize` shows an error page (`401`).
+    - `/oauth/token` returns `400` with `error: unauthorized_client`.
 
     ## Premium
 
@@ -114,6 +127,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
       responses:
         "200":
           description: The authenticated account.
@@ -152,6 +166,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
         - {}
       parameters:
         - $ref: "#/components/parameters/Page"
@@ -219,6 +234,7 @@ paths:
         - OAuth2: [upload]
         - OAuth2: [write]
         - BasicAuth: []
+        - PersonalAccessToken: []
       requestBody:
         required: true
         content:
@@ -278,6 +294,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
         - {}
       parameters:
         - $ref: "#/components/parameters/SharedCode"
@@ -315,6 +332,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
         - {}
       parameters:
         - $ref: "#/components/parameters/ShotFormat"
@@ -349,6 +367,7 @@ paths:
       security:
         - OAuth2: [write]
         - BasicAuth: []
+        - PersonalAccessToken: []
       parameters:
         - $ref: "#/components/parameters/Essentials"
       requestBody:
@@ -412,6 +431,7 @@ paths:
       security:
         - OAuth2: [write]
         - BasicAuth: []
+        - PersonalAccessToken: []
       responses:
         "200":
           $ref: "#/components/responses/Deleted"
@@ -435,6 +455,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
         - {}
       parameters:
         - $ref: "#/components/parameters/ShotFormat"
@@ -473,6 +494,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
       parameters:
         - $ref: "#/components/parameters/ProfileFormat"
       responses:
@@ -515,6 +537,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Items"
@@ -539,6 +562,7 @@ paths:
       security:
         - OAuth2: [write]
         - BasicAuth: []
+        - PersonalAccessToken: []
       requestBody:
         required: true
         content:
@@ -581,6 +605,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
       responses:
         "200":
           description: The roaster.
@@ -604,6 +629,7 @@ paths:
       security:
         - OAuth2: [write]
         - BasicAuth: []
+        - PersonalAccessToken: []
       requestBody:
         required: true
         content:
@@ -651,6 +677,7 @@ paths:
       security:
         - OAuth2: [write]
         - BasicAuth: []
+        - PersonalAccessToken: []
       responses:
         "200":
           $ref: "#/components/responses/Deleted"
@@ -675,6 +702,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Items"
@@ -700,6 +728,7 @@ paths:
       security:
         - OAuth2: [write]
         - BasicAuth: []
+        - PersonalAccessToken: []
       requestBody:
         required: true
         content:
@@ -744,6 +773,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
       responses:
         "200":
           description: The coffee bag.
@@ -772,6 +802,7 @@ paths:
       security:
         - OAuth2: [write]
         - BasicAuth: []
+        - PersonalAccessToken: []
       requestBody:
         required: true
         content:
@@ -835,6 +866,7 @@ paths:
       security:
         - OAuth2: [write]
         - BasicAuth: []
+        - PersonalAccessToken: []
       responses:
         "200":
           $ref: "#/components/responses/Deleted"
@@ -856,6 +888,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
         - {}
       parameters:
         - $ref: "#/components/parameters/SearchQuery"
@@ -882,6 +915,7 @@ paths:
       security:
         - OAuth2: [read]
         - BasicAuth: []
+        - PersonalAccessToken: []
         - {}
       parameters:
         - $ref: "#/components/parameters/SearchQuery"
@@ -906,6 +940,10 @@ components:
       type: http
       scheme: basic
       description: Your Visualizer email and password.
+    PersonalAccessToken:
+      type: http
+      scheme: bearer
+      description: A personal access token created in your profile settings at https://visualizer.coffee/profile/edit. Every account gets one active token; more require Premium.
     OAuth2:
       type: oauth2
       description: Authorization code flow, with optional PKCE (S256). Register an app at https://visualizer.coffee/oauth/applications.
