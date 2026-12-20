@@ -1,6 +1,7 @@
 module Oauth
   class ApplicationsController < Doorkeeper::ApplicationsController
     before_action :require_authentication
+    before_action :require_developer_access, only: %i[new create edit update] # rubocop:disable Rails/LexicallyScopedActionFilter
 
     def index
       @applications = Current.user.oauth_applications
@@ -19,6 +20,10 @@ module Oauth
     end
 
     private
+
+    def require_developer_access
+      redirect_to premium_index_path, alert: "Creating and editing OAuth applications requires Premium." unless Current.user.developer_access?
+    end
 
     def set_application
       @application = Current.user.oauth_applications.find(params[:id])

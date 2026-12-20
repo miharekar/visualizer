@@ -22,6 +22,8 @@ class User < ApplicationRecord
   has_many :oauth_applications, class_name: "Doorkeeper::Application", foreign_key: :owner_id, inverse_of: :owner, dependent: :destroy
   has_many :access_grants, class_name: "Doorkeeper::AccessGrant", foreign_key: :resource_owner_id, dependent: :destroy # rubocop:disable Rails/InverseOf
   has_many :access_tokens, class_name: "Doorkeeper::AccessToken", foreign_key: :resource_owner_id, dependent: :destroy # rubocop:disable Rails/InverseOf
+  has_many :personal_access_tokens, -> { where(application_id: nil) }, class_name: "Doorkeeper::AccessToken", foreign_key: :resource_owner_id, inverse_of: false, dependent: nil
+  has_many :active_personal_access_tokens, -> { where(application_id: nil, revoked_at: nil).where("oauth_access_tokens.created_at + make_interval(secs => oauth_access_tokens.expires_in) > ?", Time.current) }, class_name: "Doorkeeper::AccessToken", foreign_key: :resource_owner_id, inverse_of: false, dependent: nil
   has_many :roasters, dependent: :destroy
   has_many :coffee_bags, through: :roasters
   has_many :tags, dependent: :destroy
@@ -60,7 +62,7 @@ class User < ApplicationRecord
   generates_token_for :email_confirmation, expires_in: User::Account::CONFIRMATION_WINDOW
 
   delegate :confirm, :disable, :enable, to: :account
-  delegate :premium?, :can_manage_premium?, to: :subscription
+  delegate :premium?, :can_manage_premium?, :developer_access?, :developer_integrations_active?, to: :subscription
 
   scope :visible, -> { where(public: true) }
   scope :visible_or_id, ->(id) { id ? where(public: true).or(where(id:)) : where(public: true) }
@@ -269,5 +271,3 @@ end
 #  index_users_on_lemon_squeezy_customer_id  (lemon_squeezy_customer_id) UNIQUE
 #  index_users_on_slug                       (slug) UNIQUE
 #
-  has_many :personal_access_tokens, -> { where(application_id: nil) }, class_name: "Doorkeeper::AccessToken", foreign_key: :resource_owner_id, inverse_of: false, dependent: nil
-  has_many :active_personal_access_tokens, -> { where(application_id: nil, revoked_at: nil).where("oauth_access_tokens.created_at + make_interval(secs => oauth_access_tokens.expires_in) > ?", Time.current) }, class_name: "Doorkeeper::AccessToken", foreign_key: :resource_owner_id, inverse_of: false, dependent: nil

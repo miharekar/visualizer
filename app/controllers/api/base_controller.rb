@@ -16,7 +16,7 @@ module Api
     skip_before_action :verify_authenticity_token
 
     skip_before_action :reject_disabled_user, :reject_unconfirmed_user
-    before_action :enforce_rate_limits, :reject_disabled_user, :reject_unconfirmed_user, :ignore_token_without_read_scope
+    before_action :enforce_rate_limits, :reject_disabled_user, :reject_unconfirmed_user, :reject_suspended_developer, :ignore_token_without_read_scope
     rescue_from ActionController::ParameterMissing, with: :render_bad_parameters
     rescue_from ActiveSupport::MessageVerifier::InvalidSignature, with: :render_invalid_image
 
@@ -125,6 +125,13 @@ module Api
         identity = user ? "user/#{user.id}" : "ip/#{request.remote_ip}"
         limit, retry_after = access.throttled(identity, reads: request.get? || request.head?)
         render_rate_limit("Rate limit of #{limit.max} requests per #{limit.label} reached", retry_after, upgrade: !access.premium?) if limit
+      end
+    end
+
+    def reject_suspended_developer
+      if valid_doorkeeper_token? && doorkeeper_token.application_id
+        owner = User.where(id: Doorkeeper::Application.where(id: doorkeeper_token.application_id).select(:owner_id)).first
+        render json: {error: "This app's access to the Visualizer API is paused. Contact the app developer."}, status: :forbidden unless owner.developer_integrations_active?
       end
     end
 

@@ -14,7 +14,7 @@ Rails.application.routes.draw do
 
   post "/rails/active_storage/direct_uploads", to: ->(_env) { [404, {}, []] }
 
-  use_doorkeeper { controllers applications: "oauth/applications" }
+  use_doorkeeper { controllers applications: "oauth/applications", tokens: "oauth/tokens" }
 
   root to: "home#show"
 
@@ -22,6 +22,8 @@ Rails.application.routes.draw do
   resources :passwords, param: :token, only: %i[new create edit update]
   resources :registrations, only: %i[new create]
   resources :confirmations, param: :token, only: %i[show create]
+
+  resources :personal_access_tokens, only: %i[new create destroy]
 
   resources :passkeys, only: %i[create destroy] do
     collection do
@@ -160,5 +162,3 @@ Rails.application.routes.draw do
   get "/up" => "rails/health#show", :as => :rails_health_check
   get "/up/db" => "health#show", :as => :db_health_check
 end
-  resources :personal_access_tokens, only: %i[new create destroy]
-

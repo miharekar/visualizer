@@ -7,6 +7,20 @@ class User::SubscriptionTest < ActiveSupport::TestCase
     assert_transition_graph(create(:user), :coffee_management, User::Subscription::COFFEE_MANAGEMENT_TRANSITIONS)
   end
 
+  test "developer access and integrations" do
+    assert_not build(:user).developer_access?
+    assert_not build(:user).developer_integrations_active?
+    assert build(:user, :premium).developer_access?
+    assert build(:user, supporter: true).developer_access?
+    assert build(:user, developer: true).developer_access?
+    assert build(:user, developer: true, premium_expires_at: 1.year.ago).developer_integrations_active?
+
+    lapsed = build(:user, premium_expires_at: 13.days.ago)
+    assert_not lapsed.developer_access?
+    assert lapsed.developer_integrations_active?
+    assert_not build(:user, premium_expires_at: 15.days.ago).developer_integrations_active?
+  end
+
   test "state for every combination" do
     future = 1.week.from_now
     past = 1.day.ago

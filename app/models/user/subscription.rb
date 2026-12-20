@@ -16,6 +16,14 @@ class User::Subscription
     user.premium_expires_at&.future? || user.supporter
   end
 
+  def developer_access?
+    user.developer? || premium?
+  end
+
+  def developer_integrations_active?
+    developer_access? || (user.premium_expires_at.present? && user.premium_expires_at > LAPSE_GRACE.ago)
+  end
+
   def can_manage_premium?
     user.creem_customer_id.present? || user.lemon_squeezy_customer_id.present?
   end

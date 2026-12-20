@@ -4,7 +4,7 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
   test "reset removes every way back into the account" do
     user = create(:user)
     sign_in(user)
-    application = Doorkeeper::Application.create!(name: "Test App", owner: create(:user), redirect_uri: "urn:ietf:wg:oauth:2.0:oob")
+    application = Doorkeeper::Application.create!(name: "Test App", owner: create(:user, :premium), redirect_uri: "urn:ietf:wg:oauth:2.0:oob")
     Doorkeeper::AccessGrant.create!(application:, resource_owner_id: user.id, redirect_uri: application.redirect_uri, expires_in: 10.minutes)
     Doorkeeper::AccessToken.create!(application:, resource_owner_id: user.id, expires_in: 1.week)
     user.webauthn_credentials.create!(external_id: "credential", public_key: "key", nickname: "Phone")
@@ -24,7 +24,7 @@ class PasswordsControllerTest < ActionDispatch::IntegrationTest
   test "blank reset changes nothing" do
     user = create(:user)
     sign_in(user)
-    application = Doorkeeper::Application.create!(name: "Test App", owner: create(:user), redirect_uri: "urn:ietf:wg:oauth:2.0:oob")
+    application = Doorkeeper::Application.create!(name: "Test App", owner: create(:user, :premium), redirect_uri: "urn:ietf:wg:oauth:2.0:oob")
     Doorkeeper::AccessToken.create!(application:, resource_owner_id: user.id, expires_in: 1.week)
     user.webauthn_credentials.create!(external_id: "credential", public_key: "key", nickname: "Phone")
     user.push_subscriptions.create!(endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh_key: "key", auth_key: "auth")

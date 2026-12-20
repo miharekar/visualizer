@@ -34,7 +34,7 @@ Doorkeeper.configure do
   #
   admin_authenticator do
     Current.session = Session.find_by(id: cookies.signed[:session_id])
-    next true if Current.user&.developer?
+    next true if Current.user&.developer_access? || Current.user&.oauth_applications&.exists?
 
     redirect_to root_url, alert: "You don't have access to this page."
   end
@@ -390,6 +390,10 @@ Doorkeeper.configure do
   #   https://datatracker.ietf.org/doc/html/rfc6819#section-4.4.3
   #
   grant_flows %w[authorization_code]
+
+  allow_grant_flow_for_client do |_grant_flow, client|
+    client.owner.developer_integrations_active?
+  end
 
   allow_token_introspection false
 

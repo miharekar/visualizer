@@ -2,7 +2,7 @@ require "test_helper"
 
 class OauthAuthorizationsTest < ActionDispatch::IntegrationTest
   setup do
-    @user = create(:user)
+    @user = create(:user, :premium)
     @application = Doorkeeper::Application.create!(name: "Test App", owner: @user, redirect_uri: "https://example.com/callback", scopes: "read", confidential: false)
     @challenge = Base64.urlsafe_encode64(Digest::SHA256.digest("verifier"), padding: false)
   end
