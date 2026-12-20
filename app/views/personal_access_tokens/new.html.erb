@@ -1,0 +1,65 @@
+<div class="bg-white shadow dark:bg-neutral-900">
+  <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <h1 class="font-serif text-3xl font-bold text-neutral-900 lining-nums md:text-4xl dark:text-neutral-100">
+      New Personal Access Token
+    </h1>
+  </div>
+</div>
+<div class="mx-auto max-w-7xl pt-6 md:px-6 md:py-6 lg:px-8">
+  <div class="md:grid md:grid-cols-3 md:gap-6">
+    <div class="md:col-span-1">
+      <div class="px-4 pb-6 sm:px-0 md:pb-0">
+        <h3 class="text-lg leading-6 font-medium text-neutral-900 dark:text-neutral-100">Use the API from scripts and tools</h3>
+        <p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+          Choose only the permissions your script or tool needs. You can revoke a token anytime in your profile settings.
+        </p>
+      </div>
+    </div>
+    <div class="md:col-span-2">
+      <%= form_with url: personal_access_tokens_path, data: {turbo: false} do |f| %>
+        <div class="sm:overflow-hidden sm:rounded-md md:shadow">
+          <div class="bg-white px-4 py-5 sm:p-6 dark:bg-neutral-800">
+            <div class="grid grid-cols-3 gap-6">
+              <div class="col-span-3 sm:col-span-2">
+                <%= f.label :name, class: "standard-label" %>
+                <%= f.text_field :name, value: @token.name, maxlength: 60, required: true, autocomplete: "off", class: "#{"ring-1 ring-red-500 border-red-500" if @errors[:name]} mt-1 standard-input" %>
+                <% if @errors[:name] %>
+                  <p class="text-sm font-medium text-red-500"><%= @errors[:name] %></p>
+                <% else %>
+                  <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">A short label to recognize this token later, like "Home Assistant" or "Laptop script".</p>
+                <% end %>
+              </div>
+              <div class="col-span-3 sm:col-span-2">
+                <%= f.label :lifetime, "Expiration", class: "standard-label" %>
+                <%= f.select :lifetime, PersonalAccessTokensController::LIFETIMES.map { |days, label| [label, days] }, {selected: @token.expires_in / 1.day.to_i}, class: "mt-1 standard-input" %>
+                <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">The token expires automatically after this period.</p>
+              </div>
+              <div class="col-span-3 space-y-1">
+                <h3 class="font-medium text-neutral-700 dark:text-neutral-300">Permissions</h3>
+                <p class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">Permissions don't include each other. Select Read as well if you also need to fetch data.</p>
+                <% PersonalAccessTokensController::SCOPE_DESCRIPTIONS.each do |scope, description| %>
+                  <div class="flex items-start">
+                    <div class="flex h-5 items-center">
+                      <%= check_box_tag "scopes[]", scope, @token.scopes.to_a.include?(scope), id: "scopes_#{scope}", class: "standard-checkbox size-4 cursor-pointer" %>
+                    </div>
+                    <div class="ml-3 text-sm">
+                      <%= label_tag "scopes_#{scope}", scope.capitalize, class: "font-medium text-neutral-700 dark:text-neutral-300" %>
+                      <p class="text-neutral-500 dark:text-neutral-400"><%= description %></p>
+                    </div>
+                  </div>
+                <% end %>
+                <% if @errors[:scopes] %>
+                  <p class="pt-2 text-sm font-medium text-red-500"><%= @errors[:scopes] %></p>
+                <% end %>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 bg-neutral-50 px-4 py-3 sm:px-6 dark:bg-neutral-700">
+            <%= link_to "Cancel", edit_profile_path, class: "button-white px-4 py-2" %>
+            <%= f.submit "Create token", class: "button-terracotta px-4 py-2" %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

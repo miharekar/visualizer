@@ -1,0 +1,64 @@
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<div id="clipboard-success" class="hidden">
+  <%= render Notification.new(type: :default, heading: "Token copied to clipboard", timeout: 3000) %>
+</div>
+<div id="clipboard-error" class="hidden">
+  <%= render Notification.new(type: :alert, heading: "Couldn't copy token", text: "Copy it manually from the box below.", timeout: 3000) %>
+</div>
+<div class="bg-white shadow dark:bg-neutral-900">
+  <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <h1 class="font-serif text-3xl font-bold text-neutral-900 lining-nums md:text-4xl dark:text-neutral-100">
+      Token Created
+    </h1>
+  </div>
+</div>
+<div class="mx-auto max-w-7xl pt-6 md:px-6 md:py-6 lg:px-8">
+  <div class="md:grid md:grid-cols-3 md:gap-6">
+    <div class="md:col-span-1">
+      <div class="px-4 pb-6 sm:px-0 md:pb-0">
+        <h3 class="text-lg leading-6 font-medium text-neutral-900 dark:text-neutral-100"><%= @token.name %></h3>
+        <p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+          <%= @token.scopes.to_a.join(", ") %> • Expires <%= l @token.expires_at.to_date, format: :long %>
+        </p>
+      </div>
+    </div>
+    <div class="md:col-span-2">
+      <div class="sm:overflow-hidden sm:rounded-md md:shadow">
+        <div class="bg-white px-4 py-5 sm:p-6 dark:bg-neutral-800">
+          <div class="grid grid-cols-3 gap-6">
+            <div class="col-span-3">
+              <div class="rounded-md bg-yellow-50 p-4 text-sm text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-200">
+                Copy and save this token somewhere safe now. For your security, it won't be shown again once you leave this page.
+              </div>
+            </div>
+            <div class="col-span-3" data-controller="clipboard">
+              <label class="standard-label" for="token">Token</label>
+              <div class="mt-1 flex items-center gap-2">
+                <input id="token" class="standard-input font-mono" type="text" value="<%= @token.plaintext_token %>" readonly autocomplete="off" data-clipboard-target="source" onfocus="this.select()">
+                <a class="inline-flex cursor-pointer rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm shadow-sm hover:bg-neutral-50 dark:border-neutral-600 dark:bg-neutral-800 dark:hover:bg-neutral-900" data-action="clipboard#copy" href="#" title="Copy token to clipboard" data-clipboard-target="container">
+                  <svg class="-mr-1 -ml-1 size-4 text-neutral-500 dark:text-neutral-300" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" data-clipboard-target="copy">
+                    <path d="M8 2a1 1 0 000 2h2a1 1 0 100-2H8z" />
+                    <path d="M3 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v6h-4.586l1.293-1.293a1 1 0 00-1.414-1.414l-3 3a1 1 0 000 1.414l3 3a1 1 0 001.414-1.414L10.414 13H15v3a2 2 0 01-2 2H5a2 2 0 01-2-2V5zM15 11h2a1 1 0 110 2h-2v-2z" />
+                  </svg>
+                  <svg class="text-terracotta-500 dark:text-terracotta-300 -mr-1 -ml-1 hidden size-4" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" data-clipboard-target="check">
+                    <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
+                    <path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm9.707 5.707a1 1 0 00-1.414-1.414L9 12.586l-1.293-1.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                  </svg>
+                </a>
+              </div>
+            </div>
+            <div class="col-span-3">
+              <p class="standard-label">Example request</p>
+              <pre class="mt-1 rounded-md bg-neutral-100 p-3 text-sm break-all whitespace-pre-wrap text-neutral-800 dark:bg-neutral-900 dark:text-neutral-200">curl https://visualizer.coffee/oauth/token/info -H "Authorization: Bearer <%= @token.plaintext_token %>"</pre>
+            </div>
+          </div>
+        </div>
+        <div class="bg-neutral-50 px-4 py-3 text-right sm:px-6 dark:bg-neutral-700">
+          <%= link_to "Back to profile", edit_profile_path, class: "button-terracotta px-4 py-2" %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

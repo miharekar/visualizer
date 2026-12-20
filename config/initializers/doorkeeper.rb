@@ -391,6 +391,8 @@ Doorkeeper.configure do
   #
   grant_flows %w[authorization_code]
 
+  allow_token_introspection false
+
   # Allows to customize OAuth grant flows that +each+ application support.
   # You can configure a custom block (or use a class respond to `#call`) that must
   # return `true` in case Application instance supports requested OAuth grant flow

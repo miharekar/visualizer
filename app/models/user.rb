@@ -269,3 +269,5 @@ end
 #  index_users_on_lemon_squeezy_customer_id  (lemon_squeezy_customer_id) UNIQUE
 #  index_users_on_slug                       (slug) UNIQUE
 #
+  has_many :personal_access_tokens, -> { where(application_id: nil) }, class_name: "Doorkeeper::AccessToken", foreign_key: :resource_owner_id, inverse_of: false, dependent: nil
+  has_many :active_personal_access_tokens, -> { where(application_id: nil, revoked_at: nil).where("oauth_access_tokens.created_at + make_interval(secs => oauth_access_tokens.expires_in) > ?", Time.current) }, class_name: "Doorkeeper::AccessToken", foreign_key: :resource_owner_id, inverse_of: false, dependent: nil

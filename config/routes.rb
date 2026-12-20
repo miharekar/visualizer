@@ -160,3 +160,5 @@ Rails.application.routes.draw do
   get "/up" => "rails/health#show", :as => :rails_health_check
   get "/up/db" => "health#show", :as => :db_health_check
 end
+  resources :personal_access_tokens, only: %i[new create destroy]
+

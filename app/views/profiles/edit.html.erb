@@ -103,6 +103,47 @@
           </p>
         </div>
       <% end %>
+      <% active_tokens = Current.user.active_personal_access_tokens.order(:created_at) %>
+      <div class="py-6">
+        <h3 class="text-lg leading-6 font-medium text-neutral-900 dark:text-neutral-100">Personal access tokens</h3>
+        <p class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+          Let your scripts and tools use the <%= link_to "API", "https://apidocs.visualizer.coffee", class: "standard-link" %> without your password.
+        </p>
+        <% if active_tokens.any? %>
+          <div class="mt-4">
+            <div class="space-y-2">
+              <% active_tokens.each do |token| %>
+                <div id="<%= dom_id(token) %>" class="flex items-center justify-between rounded-md bg-neutral-50 px-3 py-2 dark:bg-neutral-800">
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
+                      <%= token.name.presence || "Unnamed token" %>
+                    </p>
+                    <p class="text-xs text-neutral-500 dark:text-neutral-400">
+                      <%= token.scopes.to_a.join(", ") %> • Expires <%= l token.expires_at.to_date, format: :long %>
+                    </p>
+                  </div>
+                  <div class="ml-4 shrink-0">
+                    <%= link_to "Revoke", personal_access_token_path(token),
+                          class: "text-sm text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300",
+                          data: {turbo_method: :delete, turbo_confirm: "Are you sure you want to revoke this token? Any script or tool using it will stop working immediately."}
+                      %>
+                  </div>
+                </div>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+        <% unless Current.user.premium? %>
+          <p class="mt-4 text-sm text-neutral-600 dark:text-neutral-400">
+            Free accounts get one token. Upgrade to <%= link_to "Premium", premium_index_path, class: "standard-link" %> for more.
+          </p>
+        <% end %>
+        <% if Current.user.premium? || active_tokens.none? %>
+          <div class="mt-4 flex items-center gap-2">
+            <%= link_to "Create a token", new_personal_access_token_path, class: "button-white px-3 py-2" %>
+          </div>
+        <% end %>
+      </div>
     </div>
     <hr class="mx-4 text-neutral-200 sm:mx-6 md:hidden dark:text-neutral-700">
     <%= render "form", profile: @profile %>
