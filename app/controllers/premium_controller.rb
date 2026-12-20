@@ -29,7 +29,7 @@ class PremiumController < ApplicationController
       ["API requests per minute", free.per_minute, premium.per_minute],
       ["API requests per 10 minutes", free.per_ten_minutes, premium.per_ten_minutes],
       ["API reads per day", free.daily_reads, "Unlimited"],
-      ["Personal access tokens", "1", "Unlimited"],
+      ["Personal access tokens", "1 active", "Unlimited"],
       ["OAuth apps", "—", "Included"]
     ]
 

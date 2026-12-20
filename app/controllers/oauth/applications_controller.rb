@@ -22,7 +22,7 @@ module Oauth
     private
 
     def require_developer_access
-      redirect_to premium_index_path, alert: "Creating and editing OAuth applications requires Premium." unless Current.user.developer_access?
+      redirect_to premium_index_path, alert: "Creating and editing OAuth apps requires Premium." unless Current.user.developer_access?
     end
 
     def set_application

@@ -21,11 +21,15 @@ class UserMailerTest < ActionMailer::TestCase
     email = UserMailer.with(user:, stage: "week").developer_lapse
 
     assert_equal [user.email], email.to
-    assert_includes email.subject, "June 15, 2026"
+    assert_equal "Your Visualizer OAuth app pauses on June 15, 2026", email.subject
     assert_includes email.body.to_s, "My App"
     assert_not_includes email.body.to_s, "personal access token"
     assert_includes email.body.to_s, "/premium"
-    assert_includes UserMailer.with(user:, stage: "suspended").developer_lapse.subject, "paused"
+    assert_equal "Your Visualizer OAuth app is paused", UserMailer.with(user:, stage: "suspended").developer_lapse.subject
+
+    Doorkeeper::Application.create!(name: "Second App", owner: user, redirect_uri: "https://example.com/cb")
+    assert_equal "Your Visualizer OAuth apps pause on June 15, 2026", UserMailer.with(user:, stage: "week").developer_lapse.subject
+    assert_equal "Your Visualizer OAuth apps are paused", UserMailer.with(user:, stage: "suspended").developer_lapse.subject
   end
 
   test "developer lapse is not delivered once the user renewed or has no apps" do

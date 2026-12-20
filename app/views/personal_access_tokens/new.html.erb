@@ -32,11 +32,11 @@
               <div class="col-span-3 sm:col-span-2">
                 <%= f.label :lifetime, "Expiration", class: "standard-label" %>
                 <%= f.select :lifetime, PersonalAccessTokensController::LIFETIMES.map { |days, label| [label, days] }, {selected: @token.expires_in / 1.day.to_i}, class: "mt-1 standard-input" %>
-                <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">The token expires automatically after this period.</p>
+                <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">The token stops working after this period.</p>
               </div>
               <div class="col-span-3 space-y-1">
                 <h3 class="font-medium text-neutral-700 dark:text-neutral-300">Permissions</h3>
-                <p class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">Permissions don't include each other. Select Read as well if you also need to fetch data.</p>
+                <p class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">Permissions don't include each other. Select Read if you also need to fetch data.</p>
                 <% PersonalAccessTokensController::SCOPE_DESCRIPTIONS.each do |scope, description| %>
                   <div class="flex items-start">
                     <div class="flex h-5 items-center">

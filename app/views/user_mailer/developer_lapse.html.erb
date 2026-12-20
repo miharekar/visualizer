@@ -1,5 +1,5 @@
-<%= content_for :title, "Your Visualizer OAuth apps" %>
-<%= content_for :preheader, "Your Premium subscription ended. Renew to keep your OAuth apps working." %>
+<%= content_for :title, @applications.one? ? "Your Visualizer OAuth app" : "Your Visualizer OAuth apps" %>
+<%= content_for :preheader, (@stage == "suspended") ? "Renew Premium to restore your OAuth #{@applications.one? ? "app" : "apps"}." : "Renew Premium by #{@suspended_on.to_date.to_fs(:long)} to keep your OAuth #{@applications.one? ? "app" : "apps"} working." %>
 <tr>
   <td class="sm-px-0" style="width: 100%; padding-left: 24px; padding-right: 24px; text-align: left">
     <table style="width: 100%;" cellpadding="0" cellspacing="0">
@@ -9,14 +9,18 @@
             <tr>
               <td style="border-radius: 4px; background-color: #fff; padding: 24px; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05)">
                 <h1 style="margin: 0 0 24px; font-size: 28px; line-height: 32px; color: #000">
-                  <%= (@stage == "suspended") ? "Your OAuth apps are paused" : "Your OAuth apps will pause soon" %>
+                  <% if @stage == "suspended" %>
+                    <%= @applications.one? ? "Your OAuth app is paused" : "Your OAuth apps are paused" %>
+                  <% else %>
+                    <%= @applications.one? ? "Your OAuth app will pause soon" : "Your OAuth apps will pause soon" %>
+                  <% end %>
                 </h1>
                 <p style="margin: 0 0 14px; font-size: 16px; color: #000">
                   Your Visualizer Premium subscription ended on <%= @user.premium_expires_at.to_date.to_fs(:long) %>. OAuth apps require Premium.
                   <% if @stage == "suspended" %>
-                    Your 14-day grace period has ended, so the following are now paused:
+                    Your 14-day grace period has ended, so <%= @applications.one? ? "your OAuth app is" : "these OAuth apps are" %> now paused:
                   <% else %>
-                    The following will keep working during your 14-day grace period until <%= @suspended_on.to_date.to_fs(:long) %>, then pause:
+                    You have a 14-day grace period - <%= @applications.one? ? "your OAuth app" : "these OAuth apps" %> will keep working until <%= @suspended_on.to_date.to_fs(:long) %>, then pause:
                   <% end %>
                 </p>
                 <ul style="margin: 0 0 14px 20px; padding: 0; font-size: 16px; color: #000">
@@ -25,7 +29,7 @@
                   <% end %>
                 </ul>
                 <p style="margin: 0 0 14px; font-size: 16px; color: #000">
-                  Nothing is deleted. Renewing Premium restores everything right away. People using your OAuth apps don't need Premium themselves, but those apps won't work for them while paused.
+                  Nothing is deleted, and renewing Premium restores everything right away. Your users don't need Premium, but <%= @applications.one? ? "the app" : "the apps" %> won't work for them while paused.
                 </p>
                 <p style="margin: 0 0 14px; font-size: 16px; color: #000">
                   <a class="hover-no-underline" target="_blank" style="color: #db3e27; text-decoration-line: underline" href="<%= premium_index_url %>">Renew Premium</a>

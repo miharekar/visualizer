@@ -135,7 +135,11 @@
         <% end %>
         <% unless Current.user.premium? %>
           <p class="mt-4 text-sm text-neutral-600 dark:text-neutral-400">
-            Free accounts get one token. Upgrade to <%= link_to "Premium", premium_index_path, class: "standard-link" %> for more.
+            <% if active_tokens.any? %>
+              Free accounts include one active token. <%= active_tokens.one? ? "Revoke it" : "Revoke them" %> to create a new one, or upgrade to <%= link_to "Premium", premium_index_path, class: "standard-link" %> for unlimited tokens.
+            <% else %>
+              Free accounts include one active token. Upgrade to <%= link_to "Premium", premium_index_path, class: "standard-link" %> for unlimited tokens.
+            <% end %>
           </p>
         <% end %>
         <% if Current.user.premium? || active_tokens.none? %>

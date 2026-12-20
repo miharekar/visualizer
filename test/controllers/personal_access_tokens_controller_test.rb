@@ -52,6 +52,7 @@ class PersonalAccessTokensControllerTest < ActionDispatch::IntegrationTest
 
       post personal_access_tokens_url, params: {name: "a" * 61, scopes: %w[read]}
       assert_response :unprocessable_content
+      assert_select "p.text-red-500", /60 characters or fewer/
 
       post personal_access_tokens_url, params: {name: "Laptop", scopes: %w[admin], lifetime: "365"}
       assert_response :unprocessable_content
@@ -194,7 +195,7 @@ class PersonalAccessTokensControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "a[href='#{new_personal_access_token_path}']"
     assert_select "a[href='#{premium_index_path}']", text: "Premium"
-    assert_includes response.body, "Free accounts get one token."
+    assert_includes response.body, "Free accounts include one active token."
   end
 
   test "free users with a token see the note but no button" do
@@ -205,7 +206,8 @@ class PersonalAccessTokensControllerTest < ActionDispatch::IntegrationTest
     get edit_profile_url
 
     assert_select "a[href='#{new_personal_access_token_path}']", count: 0
-    assert_includes response.body, "Free accounts get one token."
+    assert_includes response.body, "Free accounts include one active token."
+    assert_includes response.body, "Revoke it to create a new one"
   end
 
   test "token info works for personal tokens of any scope" do

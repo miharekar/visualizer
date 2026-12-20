@@ -3,11 +3,11 @@ class PersonalAccessTokensController < ApplicationController
   DEFAULT_LIFETIME = 30
   SCOPE_DESCRIPTIONS = {
     "read" => "Read your account, shots, roasters, and coffee bags",
-    "upload" => "Upload new shots (re-uploading an existing shot updates it)",
-    "write" => "Upload, edit, and delete shots, roasters, and coffee bags"
+    "upload" => "Upload shots (re-uploading an existing shot updates it)",
+    "write" => "Upload, edit, and delete shots; create, edit, and delete roasters and coffee bags"
   }.freeze
 
-  ALLOWANCE_MESSAGE = "Free accounts can have one active personal access token. Revoke it to create a new one, or upgrade to Premium for more.".freeze
+  ALLOWANCE_MESSAGE = "Free accounts include one active personal access token. Revoke it to create a new one, or upgrade to Premium for unlimited tokens.".freeze
 
   before_action :require_authentication
   before_action :require_token_allowance, only: :new # rubocop:disable Rails/LexicallyScopedActionFilter
@@ -58,7 +58,11 @@ class PersonalAccessTokensController < ApplicationController
 
   def validation_errors
     errors = {}
-    errors[:name] = "Name is required (up to 60 characters)." if @token.name.blank? || @token.name.length > 60
+    if @token.name.blank?
+      errors[:name] = "Name is required."
+    elsif @token.name.length > 60
+      errors[:name] = "Name must be 60 characters or fewer."
+    end
     errors[:scopes] = "Select at least one permission." if @token.scopes.blank?
     errors
   end

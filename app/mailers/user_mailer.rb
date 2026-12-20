@@ -52,7 +52,12 @@ class UserMailer < ApplicationMailer
     @stage = params[:stage]
     @applications = @user.oauth_applications.order(:name).pluck(:name)
     @suspended_on = @user.premium_expires_at + User::Subscription::LAPSE_GRACE
-    subject = (@stage == "suspended") ? "Your Visualizer OAuth apps are paused" : "Your Visualizer OAuth apps pause on #{@suspended_on.to_date.to_fs(:long)}"
+    subject = if @stage == "suspended"
+      @applications.one? ? "Your Visualizer OAuth app is paused" : "Your Visualizer OAuth apps are paused"
+    else
+      date = @suspended_on.to_date.to_fs(:long)
+      @applications.one? ? "Your Visualizer OAuth app pauses on #{date}" : "Your Visualizer OAuth apps pause on #{date}"
+    end
 
     mail to: @user.email, subject:
   end
