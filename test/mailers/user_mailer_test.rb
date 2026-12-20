@@ -14,6 +14,33 @@ class UserMailerTest < ActionMailer::TestCase
     assert_includes email.body.to_s, "/shots/#{shot.id}"
   end
 
+  test "developer lapse lists what stops working and when" do
+    user = create(:user, premium_expires_at: Time.utc(2026, 6, 1))
+    Doorkeeper::Application.create!(name: "My App", owner: user, redirect_uri: "https://example.com/cb")
+
+    email = UserMailer.with(user:, stage: "week").developer_lapse
+
+    assert_equal [user.email], email.to
+    assert_includes email.subject, "June 15, 2026"
+    assert_includes email.body.to_s, "My App"
+    assert_not_includes email.body.to_s, "personal access token"
+    assert_includes email.body.to_s, "/premium"
+    assert_includes UserMailer.with(user:, stage: "suspended").developer_lapse.subject, "paused"
+  end
+
+  test "developer lapse is not delivered once the user renewed or has no apps" do
+    user = create(:user, premium_expires_at: 2.days.ago)
+    Doorkeeper::Application.create!(name: "My App", owner: user, redirect_uri: "https://example.com/cb")
+    mail = UserMailer.with(user:, stage: "expired").developer_lapse
+
+    user.update!(premium_expires_at: 1.month.from_now)
+    assert_no_emails { mail.deliver_now }
+
+    user.update!(premium_expires_at: 2.days.ago)
+    user.oauth_applications.destroy_all
+    assert_no_emails { UserMailer.with(user:, stage: "expired").developer_lapse.deliver_now }
+  end
+
   test "newsletter includes announcement absolute URLs and broadcast unsubscribe headers" do
     user = create(:user)
     email = UserMailer.with(user:).newsletter

@@ -1,0 +1,44 @@
+<%= content_for :title, "Your Visualizer OAuth apps" %>
+<%= content_for :preheader, "Your Premium subscription ended. Renew to keep your OAuth apps working." %>
+<tr>
+  <td class="sm-px-0" style="width: 100%; padding-left: 24px; padding-right: 24px; text-align: left">
+    <table style="width: 100%;" cellpadding="0" cellspacing="0">
+      <tr>
+        <td>
+          <table style="width: 100%;" cellpadding="0" cellspacing="0">
+            <tr>
+              <td style="border-radius: 4px; background-color: #fff; padding: 24px; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05)">
+                <h1 style="margin: 0 0 24px; font-size: 28px; line-height: 32px; color: #000">
+                  <%= (@stage == "suspended") ? "Your OAuth apps are paused" : "Your OAuth apps will pause soon" %>
+                </h1>
+                <p style="margin: 0 0 14px; font-size: 16px; color: #000">
+                  Your Visualizer Premium subscription ended on <%= @user.premium_expires_at.to_date.to_fs(:long) %>. OAuth apps require Premium.
+                  <% if @stage == "suspended" %>
+                    Your 14-day grace period has ended, so the following are now paused:
+                  <% else %>
+                    The following will keep working during your 14-day grace period until <%= @suspended_on.to_date.to_fs(:long) %>, then pause:
+                  <% end %>
+                </p>
+                <ul style="margin: 0 0 14px 20px; padding: 0; font-size: 16px; color: #000">
+                  <% @applications.each do |name| %>
+                    <li style="margin: 0 0 8px;"><%= name %></li>
+                  <% end %>
+                </ul>
+                <p style="margin: 0 0 14px; font-size: 16px; color: #000">
+                  Nothing is deleted. Renewing Premium restores everything right away. People using your OAuth apps don't need Premium themselves, but those apps won't work for them while paused.
+                </p>
+                <p style="margin: 0 0 14px; font-size: 16px; color: #000">
+                  <a class="hover-no-underline" target="_blank" style="color: #db3e27; text-decoration-line: underline" href="<%= premium_index_url %>">Renew Premium</a>
+                </p>
+                <p style="margin: 0; font-size: 16px; color: #000">
+                  Questions? Just reply to this email - it comes straight to me.<br>
+                  Miha
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>

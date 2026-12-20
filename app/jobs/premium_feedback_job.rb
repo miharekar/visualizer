@@ -5,9 +5,12 @@ class PremiumFeedbackJob < ApplicationJob
 
   def perform(*args)
     expired_users_without_feedback.find_each do |user|
-      UserMailer.with(user:).cancelled_premium.deliver_later
-      user.communication += [EMAIL]
-      user.save!
+      user.with_lock do
+        unless user.communication.include?(EMAIL)
+          UserMailer.with(user:).cancelled_premium.deliver_later
+          user.update!(communication: user.communication + [EMAIL])
+        end
+      end
     end
   end
 

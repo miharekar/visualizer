@@ -20,6 +20,13 @@ class UserMailerPreview < ActionMailer::Preview
     UserMailer.with(user:).oauth_pkce
   end
 
+  DeveloperLapseJob::STAGES.each_key do |stage|
+    define_method(:"developer_lapse_#{stage}") do
+      user = User.where.not(premium_expires_at: nil).first
+      UserMailer.with(user:, stage:).developer_lapse
+    end
+  end
+
   %i[black_friday cancelled_premium upcoming_renewal airtable_base_full].each do |email|
     define_method(email) do
       user = User.order("RANDOM()").first

@@ -1,4 +1,6 @@
 class UserMailer < ApplicationMailer
+  before_action :skip_settled_developer_lapse, only: :developer_lapse
+
   def yearly_brew
     @user = params[:user]
     @yearly_brew = YearlyBrew.new(@user, 2026)
@@ -43,5 +45,22 @@ class UserMailer < ApplicationMailer
   def upcoming_renewal
     @user = params[:user]
     mail to: @user.email, subject: "Quick heads-up before your renewal"
+  end
+
+  def developer_lapse
+    @user = params[:user]
+    @stage = params[:stage]
+    @applications = @user.oauth_applications.order(:name).pluck(:name)
+    @suspended_on = @user.premium_expires_at + User::Subscription::LAPSE_GRACE
+    subject = (@stage == "suspended") ? "Your Visualizer OAuth apps are paused" : "Your Visualizer OAuth apps pause on #{@suspended_on.to_date.to_fs(:long)}"
+
+    mail to: @user.email, subject:
+  end
+
+  private
+
+  def skip_settled_developer_lapse
+    user = params[:user]
+    self.response_body = :do_not_deliver if user.developer_access? || !user.oauth_applications.exists?
   end
 end

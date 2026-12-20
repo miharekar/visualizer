@@ -41,3 +41,6 @@ populate_dropdown_values_job:
 trending_profiles_job:
   class: TrendingProfilesJob
   schedule: "@hourly"
+developer_lapse_job:
+  class: DeveloperLapseJob
+  schedule: "@daily"
