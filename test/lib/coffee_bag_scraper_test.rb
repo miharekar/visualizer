@@ -29,7 +29,7 @@ class CoffeeBagScraperTest < ActiveSupport::TestCase
 
   test "retries a failed Crawlbase connection once" do
     scraper = CoffeeBagScraper.new(create(:user), "https://93.184.216.34", "request-id")
-    stub = stub_request(:get, %r{https://api.crawlbase.com/}).to_timeout.then.to_return(body: "<p>Beans</p>")
+    stub = stub_request(:get, %r{https://api\.crawlbase\.com/}).to_timeout.then.to_return(body: "<p>Beans</p>")
     with_credentials(crawlbase: {token: "test"}) do
       assert_equal "Beans", scraper.__send__(:crawlbase_content, scraper.url)
     end
