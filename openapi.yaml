@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Visualizer API
-  version: "2.1.0"
+  version: "2.2.0"
   description: |
     REST API for Visualizer: upload and read espresso shots, and manage roasters and coffee bags.
 
@@ -223,6 +223,7 @@ paths:
         | Gaggiuino | JSON with a `datapoints` key |
         | GaggiMate | JSON with a `samples` key |
         | Meticulous | JSON with `profile_name` and `data` keys |
+        | Flat JSON | JSON with `elapsed` and `pressure` arrays |
         | Decent (JSON) | Any other JSON object |
         | Decent (`.shot` TCL) | Text starting with `clock`, `sequence_id`, or `filename` (multipart only) |
         | Smart Espresso Profiler (CSV) | Text starting with `information_type` (multipart only) |

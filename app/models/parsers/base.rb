@@ -27,6 +27,8 @@ module Parsers
           Meticulous.new(file, json)
         elsif json.key?("phases") || json.key?("stages")
           raise InvalidFile, "This is a profile file, not a shot file."
+        elsif json["elapsed"].is_a?(Array) && json["pressure"].is_a?(Array)
+          FlatJson.new(file, json)
         else
           DecentJson.new(file, json)
         end
