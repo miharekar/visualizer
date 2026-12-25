@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Visualizer API
-  version: "2.2.0"
+  version: "2.3.0"
   description: |
     REST API for Visualizer: upload and read espresso shots, and manage roasters and coffee bags.
 
@@ -1288,7 +1288,7 @@ components:
 
     MeResponse:
       type: object
-      required: [id, name, public, avatar_url]
+      required: [id, name, public, premium, avatar_url]
       properties:
         id:
           type: string
@@ -1299,6 +1299,9 @@ components:
         public:
           type: boolean
           description: Whether the profile is public.
+        premium:
+          type: boolean
+          description: Whether the account currently has Premium access. This can change at any time.
         avatar_url:
           type: string
           format: uri

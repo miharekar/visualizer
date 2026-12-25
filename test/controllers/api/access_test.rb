@@ -69,6 +69,14 @@ module Api
       assert_response :success
     end
 
+    test "me tells whether the account is premium" do
+      get api_me_url, headers: basic(@free), as: :json
+      assert_equal false, response.parsed_body["premium"]
+
+      get api_me_url, headers: basic(@premium), as: :json
+      assert_equal true, response.parsed_body["premium"]
+    end
+
     test "daily reads are capped for free accounts but uploads are not counted" do
       Rails.cache.write("access/api/day/user/#{@free.id}/#{Access.bucket(1.day).first}", 199, expires_in: 1.day)
 
