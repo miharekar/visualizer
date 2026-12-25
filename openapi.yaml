@@ -93,6 +93,16 @@ info:
 
     Requests over a limit return `429` with a `Retry-After` header and a `retry_after` field in seconds. When several limits are exceeded, they report the longest wait. Anonymous and free plan quota responses include an `upgrade_url`. Premium quota and sign-in throttle responses omit it.
 
+    Responses to requests counted toward these limits include headers that describe one limit:
+
+    | Header | Value |
+    | --- | --- |
+    | `X-RateLimit-Limit` | Requests allowed in the window |
+    | `X-RateLimit-Remaining` | Requests left in the window |
+    | `X-RateLimit-Reset` | When the window resets, as a Unix timestamp in seconds |
+
+    For anonymous and free plan reads that's the daily limit. For writes and all Premium requests it's the 10-minute limit. On a `429` it's the limit that rejected the request. The shorter limits still apply when requests remain, so always handle `429`. Sign-in throttle responses don't include these headers.
+
     ## Unconfirmed and disabled accounts
 
     Requests authenticated as an account that hasn't confirmed its email address return `403`. Accounts that aren't confirmed within 7 days are deleted.
@@ -1226,6 +1236,18 @@ components:
       headers:
         Retry-After:
           description: Seconds until the limit resets.
+          schema:
+            type: integer
+        X-RateLimit-Limit:
+          description: Requests allowed in the window that rejected the request. Omitted for sign-in throttling.
+          schema:
+            type: integer
+        X-RateLimit-Remaining:
+          description: Requests left in the window. Omitted for sign-in throttling.
+          schema:
+            type: integer
+        X-RateLimit-Reset:
+          description: When the window resets, as a Unix timestamp in seconds. Omitted for sign-in throttling.
           schema:
             type: integer
       content:

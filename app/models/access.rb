@@ -1,6 +1,15 @@
 class Access
   Rules = Data.define(:community_window, :personal_window, :community_search, :compare, :profile_downloads, :raw_data, :daily_uploads, :per_minute, :per_ten_minutes, :daily_reads, :page_size)
   Limit = Data.define(:period, :max, :label)
+  Quota = Data.define(:limit, :count, :retry_after) do
+    def exceeded?
+      count > limit.max
+    end
+
+    def remaining
+      [limit.max - count, 0].max
+    end
+  end
 
   TIERS = {
     anonymous: Rules.new(community_window: 24.hours, personal_window: nil, community_search: false, compare: false, profile_downloads: false, raw_data: false, daily_uploads: 0, per_minute: 5, per_ten_minutes: 20, daily_reads: 50, page_size: 10),
@@ -80,15 +89,12 @@ class Access
     beyond(scope, community_window)
   end
 
-  def throttled(identity, reads:)
-    daily = reads && daily_reads
-    over = short_limits.filter_map { exceeded(it, identity) }
-    if over.empty?
-      over = [exceeded(daily_limit, identity)].compact if daily
-    elsif daily
-      over.concat([daily_exhausted(identity)].compact)
+  def quota(identity, reads:)
+    quotas = short_limits.map { hit(it, identity) }
+    if reads && daily_reads
+      quotas << (quotas.any?(&:exceeded?) ? peek(daily_limit, identity) : hit(daily_limit, identity))
     end
-    over.max_by(&:last)
+    quotas.select(&:exceeded?).max_by(&:retry_after) || quotas.last
   end
 
   private
@@ -109,13 +115,14 @@ class Access
     Limit.new(1.day, daily_reads, "day")
   end
 
-  def daily_exhausted(identity)
-    [daily_limit, self.class.bucket(1.day).last] if self.class.count("api/day/#{identity}", period: 1.day) >= daily_reads
+  def hit(limit, identity)
+    count, retry_after = self.class.hit("api/#{limit.label}/#{identity}", period: limit.period)
+    Quota.new(limit:, count:, retry_after:)
   end
 
-  def exceeded(limit, identity)
-    count, retry_after = self.class.hit("api/#{limit.label}/#{identity}", period: limit.period)
-    [limit, retry_after] if count > limit.max
+  def peek(limit, identity)
+    count = self.class.count("api/#{limit.label}/#{identity}", period: limit.period) + 1
+    Quota.new(limit:, count:, retry_after: self.class.bucket(limit.period).last)
   end
 
   def within(scope, window)

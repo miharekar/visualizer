@@ -77,6 +77,25 @@ module Api
       assert_equal true, response.parsed_body["premium"]
     end
 
+    test "rate limit headers report daily reads for free accounts and 10 minutes for writes and premium" do
+      2.times { get api_me_url, headers: basic(@free), as: :json }
+      assert_rate_limit_headers 200, 198, Time.utc(2026, 6, 2)
+
+      post upload_api_shots_url, headers: basic(@free)
+      assert_rate_limit_headers 50, 47, Time.utc(2026, 6, 1, 12, 10)
+
+      get api_me_url, headers: basic(@premium), as: :json
+      assert_rate_limit_headers 500, 499, Time.utc(2026, 6, 1, 12, 10)
+    end
+
+    test "rate limit headers report the limit that rejected the request" do
+      6.times { get api_canonical_roasters_url, headers: {"Origin" => "https://example.com"} }
+
+      assert_response :too_many_requests
+      assert_rate_limit_headers 5, 0, Time.utc(2026, 6, 1, 12, 1)
+      assert_includes response.headers["Access-Control-Expose-Headers"], "X-RateLimit-Remaining"
+    end
+
     test "daily reads are capped for free accounts but uploads are not counted" do
       Rails.cache.write("access/api/day/user/#{@free.id}/#{Access.bucket(1.day).first}", 199, expires_in: 1.day)
 
@@ -274,6 +293,7 @@ module Api
 
       assert_response :too_many_requests
       assert_includes response.parsed_body["error"], "sign-in attempts"
+      assert_nil response.headers["X-RateLimit-Limit"]
       assert_equal 0, Access.count("api/day/ip/127.0.0.1", period: 1.day)
       assert_equal 0, Access.count("api/minute/ip/127.0.0.1", period: 1.minute)
     end
@@ -448,6 +468,10 @@ module Api
     end
 
     private
+
+    def assert_rate_limit_headers(limit, remaining, reset)
+      assert_equal [limit, remaining, reset.to_i].map(&:to_s), response.headers.values_at("X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset")
+    end
 
     def basic(user, password = "password")
       {"HTTP_AUTHORIZATION" => ActionController::HttpAuthentication::Basic.encode_credentials(user.email, password)}

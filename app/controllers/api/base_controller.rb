@@ -123,9 +123,16 @@ module Api
         user = Current.user unless ignore_read_token?
         access = Access.new(user)
         identity = user ? "user/#{user.id}" : "ip/#{request.remote_ip}"
-        limit, retry_after = access.throttled(identity, reads: request.get? || request.head?)
-        render_rate_limit("Rate limit of #{limit.max} requests per #{limit.label} reached", retry_after, upgrade: !access.premium?) if limit
+        quota = access.quota(identity, reads: request.get? || request.head?)
+        add_rate_limit_headers(quota)
+        render_rate_limit("Rate limit of #{quota.limit.max} requests per #{quota.limit.label} reached", quota.retry_after, upgrade: !access.premium?) if quota.exceeded?
       end
+    end
+
+    def add_rate_limit_headers(quota)
+      response.headers["X-RateLimit-Limit"] = quota.limit.max.to_s
+      response.headers["X-RateLimit-Remaining"] = quota.remaining.to_s
+      response.headers["X-RateLimit-Reset"] = (Time.current.to_i + quota.retry_after).to_s
     end
 
     def reject_suspended_developer

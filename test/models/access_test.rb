@@ -64,25 +64,29 @@ class AccessTest < ActiveSupport::TestCase
     assert_empty Access.new(create(:user, :premium)).hidden_profile_shots(owner)
   end
 
-  test "throttled allows up to the limit then reports the limit and seconds to retry" do
+  test "quota allows up to the limit then reports the limit and seconds to retry" do
     access = Access.new(nil)
-    5.times { assert_nil access.throttled("ip/1.1.1.1", reads: true) }
+    5.times { assert_not access.quota("ip/1.1.1.1", reads: true).exceeded? }
 
-    limit, retry_after = access.throttled("ip/1.1.1.1", reads: true)
+    quota = access.quota("ip/1.1.1.1", reads: true)
 
-    assert_equal "minute", limit.label
-    assert_equal 5, limit.max
-    assert retry_after.between?(1, 60)
-    assert_nil access.throttled("ip/2.2.2.2", reads: true)
+    assert quota.exceeded?
+    assert_equal "minute", quota.limit.label
+    assert_equal 5, quota.limit.max
+    assert_equal 0, quota.remaining
+    assert quota.retry_after.between?(1, 60)
+    assert_not access.quota("ip/2.2.2.2", reads: true).exceeded?
   end
 
   test "daily reads count only reads and premium has no daily cap" do
     access = Access.new(create(:user))
     Rails.cache.write("access/api/day/user/x/#{Access.bucket(1.day).first}", 200, expires_in: 1.day)
 
-    assert_nil access.throttled("user/x", reads: false)
-    assert_equal "day", access.throttled("user/x", reads: true).first.label
-    assert_nil Access.new(create(:user, :premium)).throttled("user/premium", reads: true)
+    assert_not access.quota("user/x", reads: false).exceeded?
+    quota = access.quota("user/x", reads: true)
+    assert quota.exceeded?
+    assert_equal "day", quota.limit.label
+    assert_not Access.new(create(:user, :premium)).quota("user/premium", reads: true).exceeded?
   end
 
   test "uploads are limited to 10 per rolling 24 hours for free users only" do
