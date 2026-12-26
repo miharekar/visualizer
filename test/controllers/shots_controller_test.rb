@@ -78,6 +78,7 @@ class ShotsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "header shows the subscription status line" do
+    travel_to Time.utc(2027, 1, 1)
     @user.update!(subscription_status: "active", premium_expires_at: Date.new(2027, 1, 15).in_time_zone.change(hour: 12))
 
     get shots_url
