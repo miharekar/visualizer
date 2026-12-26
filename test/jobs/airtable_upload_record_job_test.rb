@@ -17,7 +17,7 @@ class AirtableUploadRecordJobTest < ActiveJob::TestCase
       2.times { AirtableUploadRecordJob.perform_now(@shot) }
     end
 
-    travel 1.day + 1.minute do
+    travel 25.hours do
       assert_enqueued_emails 1 do
         AirtableUploadRecordJob.perform_now(@shot)
       end
