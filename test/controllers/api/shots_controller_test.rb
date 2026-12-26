@@ -975,7 +975,7 @@ module Api
     end
 
     def create_access_token_for(user, scopes: "read write upload")
-      application = Doorkeeper::Application.create!(name: "Test App", owner: create(:user, :premium), redirect_uri: "urn:ietf:wg:oauth:2.0:oob")
+      application = Doorkeeper::Application.create!(name: "Test App", owner: create(:user, :premium), redirect_uri: "https://example.com/callback")
       Doorkeeper::AccessToken.create!(application:, resource_owner_id: user.id, scopes:, expires_in: 1.week)
     end
   end

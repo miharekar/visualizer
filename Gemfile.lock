@@ -159,7 +159,7 @@ GEM
       irb (~> 1.17)
       reline (>= 0.3.8)
     diff-lcs (2.1.0)
-    doorkeeper (5.9.10)
+    doorkeeper (6.0.0)
       railties (>= 5)
     dotenv (3.2.0)
     drb (2.3.2)
@@ -203,10 +203,10 @@ GEM
     herb (0.11.3-aarch64-linux-gnu)
     herb (0.11.3-arm64-darwin)
     herb (0.11.3-x86_64-linux-gnu)
-    hotcell-client (1.0.0)
+    hotcell-client (1.2.0)
       activesupport (>= 7.1)
-      hotcell-core (= 1.0.0)
-    hotcell-core (1.0.0)
+      hotcell-core (= 1.2.0)
+    hotcell-core (1.2.0)
     hotwire-spark (0.1.13)
       listen
       rails (>= 7.0.0)
@@ -451,7 +451,7 @@ GEM
       cruise (>= 0.3.0)
       herb (>= 0.11.3)
       websocket (~> 1.2)
-    regexp_parser (2.13.4)
+    regexp_parser (2.14.0)
     reline (0.8.0)
       io-console (~> 0.9)
     responders (3.2.1)
@@ -629,7 +629,7 @@ DEPENDENCIES
   doorkeeper
   factory_bot_rails
   herb
-  hotcell-client (= 1.0.0)
+  hotcell-client (= 1.2.0)
   hotwire-spark
   htmlbeautifier
   importmap-rails

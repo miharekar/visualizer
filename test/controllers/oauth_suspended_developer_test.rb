@@ -12,7 +12,7 @@ class OauthSuspendedDeveloperTest < ActionDispatch::IntegrationTest
     sign_in @user
 
     get oauth_authorization_url, params: authorization_params
-    assert_response :unauthorized
+    assert_response :bad_request
     assert_includes response.body, "not authorized to perform this request"
 
     @owner.update!(premium_expires_at: 1.week.from_now)

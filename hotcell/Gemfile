@@ -4,6 +4,6 @@
 source "https://rubygems.org"
 
 # Keep this at the application's hotcell-client version; HotCell.describe_cells warns at boot otherwise.
-gem "hotcell-server", "1.0.0"
+gem "hotcell-server", "1.2.0"
 
-gem "activestorage-hotcell-server", "1.0.0"
+gem "activestorage-hotcell-server", "1.2.0"

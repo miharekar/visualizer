@@ -11,7 +11,7 @@ gem "bootsnap", require: false
 gem "csv"
 gem "doorkeeper"
 gem "herb"
-gem "hotcell-client", "1.0.0"
+gem "hotcell-client", "1.2.0"
 gem "importmap-rails"
 gem "kramdown"
 gem "kramdown-parser-gfm"

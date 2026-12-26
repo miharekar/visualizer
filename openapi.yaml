@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Visualizer API
-  version: "2.3.0"
+  version: "2.3.1"
   description: |
     REST API for Visualizer: upload and read espresso shots, and manage roasters and coffee bags.
 
@@ -52,7 +52,7 @@ info:
     While an OAuth app is paused:
 
     - API requests using the app's tokens return `403` with `{"error": "..."}` (no `upgrade_url`, and they never fall back to anonymous access).
-    - `/oauth/authorize` shows an error page (`401`).
+    - `/oauth/authorize` shows an error page (`400`).
     - `/oauth/token` returns `400` with `error: unauthorized_client`.
 
     ## Premium

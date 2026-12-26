@@ -11,7 +11,7 @@
 # it on a schedule; the image scan in CI is what catches a base that has drifted into known-vulnerable
 # either way.
 ARG RUBY_VERSION
-FROM docker.io/rubylang/ruby:${RUBY_VERSION:?}-resolute
+FROM docker.io/rubylang/ruby:${RUBY_VERSION:?}-resolute AS base
 
 # Apply Ubuntu's pending security patches. `--pull` takes the newest base tag, and the tag can still be
 # behind an advisory that is already in `resolute-security`, because only a rebuild by ruby/docker-images
@@ -60,8 +60,17 @@ WORKDIR /hotcell
 # refuse a Gemfile that has drifted from the lockfile. Left off by default so a freshly installed scaffold
 # builds before you have generated a lockfile.
 COPY --chown=hotcell:hotcell Gemfile* ./
+
+# Gems without a precompiled build for this Ruby compile here, so the compiler never reaches the cell.
+FROM base AS build
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends build-essential libffi-dev && \
+    rm -rf /var/lib/apt/lists/*
 USER hotcell
 RUN bundle install
+
+FROM base
+COPY --from=build /hotcell/bundle /hotcell/bundle
 
 COPY config.rb /hotcell/config.rb
 COPY operations/ /hotcell/operations/

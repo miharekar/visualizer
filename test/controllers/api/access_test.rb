@@ -482,7 +482,7 @@ module Api
     end
 
     def bearer(user, scopes)
-      app = Doorkeeper::Application.create!(name: "Own Test App", owner: user, redirect_uri: "urn:ietf:wg:oauth:2.0:oob")
+      app = Doorkeeper::Application.create!(name: "Own Test App", owner: user, redirect_uri: "https://example.com/callback")
       token = Doorkeeper::AccessToken.create!(application: app, resource_owner_id: user.id, scopes:, expires_in: 1.week)
       {"Authorization" => "Bearer #{token.plaintext_token}"}
     end

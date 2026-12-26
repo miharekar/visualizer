@@ -37,7 +37,7 @@ FROM base AS build
 
 # Install packages needed to build gems
 RUN apt-get update -qq && \
-  apt-get install --no-install-recommends -y build-essential git libssl-dev libyaml-dev pkg-config && \
+  apt-get install --no-install-recommends -y build-essential cargo git libffi-dev libpq-dev libssl-dev libyaml-dev pkg-config && \
   rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # Install application gems

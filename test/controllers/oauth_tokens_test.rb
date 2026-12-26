@@ -2,7 +2,7 @@ require "test_helper"
 
 class OauthTokensTest < ActionDispatch::IntegrationTest
   setup do
-    @application = Doorkeeper::Application.create!(name: "Test App", owner: create(:user, :premium), redirect_uri: "urn:ietf:wg:oauth:2.0:oob", scopes: "read")
+    @application = Doorkeeper::Application.create!(name: "Test App", owner: create(:user, :premium), redirect_uri: "https://example.com/callback", scopes: "read")
   end
 
   test "client credentials grant is rejected" do
