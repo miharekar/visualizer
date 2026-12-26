@@ -6,7 +6,7 @@ FactoryBot.define do
     provider { "provider" }
     token { "access_token" }
     refresh_token { "refresh_token" }
-    expires_at { Time.utc(2030, 1, 1) }
+    expires_at { 1.year.from_now }
 
     trait :airtable do
       provider { "airtable" }
