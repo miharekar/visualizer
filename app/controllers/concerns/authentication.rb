@@ -52,7 +52,7 @@ module Authentication
   end
 
   def request_authentication
-    session[:return_to_after_authenticating] = request.url
+    session[:return_to_after_authenticating] = request.get? || request.head? ? request.url : url_from(request.referer)
     redirect_to new_session_url
   end
 

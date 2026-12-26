@@ -21,6 +21,27 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_operator session.reload.updated_at, :>, 1.minute.ago
   end
 
+  test "create returns to the requested page" do
+    get edit_profile_url
+    sign_in(create(:user))
+
+    assert_redirected_to edit_profile_url
+  end
+
+  test "create returns to the page a form was submitted from" do
+    delete session_url, headers: {"Referer" => edit_profile_url}
+    sign_in(create(:user))
+
+    assert_redirected_to edit_profile_url
+  end
+
+  test "create never returns to another site" do
+    delete session_url, headers: {"Referer" => "https://example.com/phishing"}
+    sign_in(create(:user))
+
+    assert_redirected_to shots_url
+  end
+
   test "create redirects back to sign in when the CSRF token is stale" do
     user = create(:user)
     ActionController::Base.allow_forgery_protection = true

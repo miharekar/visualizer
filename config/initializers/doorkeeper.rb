@@ -23,8 +23,7 @@ Doorkeeper.configure do
     Current.session = Session.find_by(id: cookies.signed[:session_id])
     next Current.user if Current.user
 
-    session[:return_to_after_authenticating] = request.fullpath
-    redirect_to new_session_url
+    request_authentication
   end
 
   # If you didn't skip applications controller from Doorkeeper routes in your application routes.rb

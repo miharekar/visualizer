@@ -30,6 +30,19 @@ class OauthAuthorizationsTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "plain"
   end
 
+  test "signing in after the session ended returns to the consent page" do
+    consent_url = oauth_authorization_url(authorization_params(code_challenge_method: "S256"))
+
+    get consent_url
+    sign_in @user
+    assert_redirected_to consent_url
+
+    delete session_url
+    post oauth_authorization_url, params: authorization_params(code_challenge_method: "S256"), headers: {"Referer" => consent_url}
+    sign_in @user
+    assert_redirected_to consent_url
+  end
+
   private
 
   def authorization_params(**extra)
