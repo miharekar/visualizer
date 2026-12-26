@@ -17,19 +17,18 @@ class PasskeysController < ApplicationController
   def create
     credential = WebAuthn::Credential.from_create(params.to_unsafe_h)
     credential.verify(session.delete(:webauthn_challenge), user_verification: true)
-    Current.session.user.webauthn_credentials.create!(external_id: credential.id, public_key: credential.public_key, nickname: params[:nickname].presence)
+    Current.user.webauthn_credentials.create!(external_id: credential.id, public_key: credential.public_key, sign_count: credential.sign_count, nickname: params[:nickname].presence || "Passkey")
 
-    head :created
+    render turbo_stream: replace_list, status: :created
   rescue WebAuthn::Error, ActiveRecord::RecordInvalid => e
     render json: {error: e.message}, status: :unprocessable_content
   end
 
   def destroy
-    credential = Current.user.webauthn_credentials.find(params[:id])
-    credential.destroy!
+    Current.user.webauthn_credentials.find(params[:id]).destroy!
 
     respond_to do
-      it.turbo_stream { render turbo_stream: turbo_stream.remove(credential) }
+      it.turbo_stream { render turbo_stream: replace_list }
       it.html { redirect_to edit_profile_path }
     end
   end
@@ -41,13 +40,19 @@ class PasskeysController < ApplicationController
   end
 
   def callback
+    credential = WebauthnCredential.find_by!(external_id: params[:id].to_s)
     assertion = WebAuthn::Credential.from_get(params.to_unsafe_h)
-    credential = WebauthnCredential.find_by!(external_id: assertion.id)
     assertion.verify(session.delete(:webauthn_challenge), public_key: credential.public_key, sign_count: credential.sign_count, user_verification: true)
     credential.update!(sign_count: assertion.sign_count, last_used_at: Time.current)
     start_new_session_for(credential.user)
     render json: {redirect_to: after_authentication_url}
   rescue ActiveRecord::RecordNotFound, WebAuthn::Error
     head :unauthorized
+  end
+
+  private
+
+  def replace_list
+    turbo_stream.replace("passkeys", partial: "passkeys/list")
   end
 end
