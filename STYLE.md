@@ -21,7 +21,9 @@ end
 
 # Good
 def todos_for_new_group
-  if ids = params.require(:todolist)[:todo_ids]
+  ids = params.require(:todolist)[:todo_ids]
+
+  if ids
     @bucket.recordings.todos.find(ids.split(","))
   else
     []
@@ -30,6 +32,23 @@ end
 ```
 
 This is because guard clauses can be hard to read, especially when they are nested.
+
+As an exception, I sometimes use guard clauses to return early from a method:
+
+- When the return is right at the beginning of the method.
+- When the main method body is not trivial and involves several lines of code.
+
+```ruby
+def after_recorded_as_commit(recording)
+  return if recording.parent.was_created?
+
+  if recording.was_created?
+    broadcast_new_column(recording)
+  else
+    broadcast_column_change(recording)
+  end
+end
+```
 
 ## Block style
 
@@ -74,23 +93,6 @@ create(:shot, public: true, profile_title: "Sweet Bloom", start_time: recent_tim
 ## Modern Ruby/Rails
 
 Adopt newer Ruby and Rails methods when they are clearer or reduce boilerplate, as long as they match existing project conventions.
-
-As an exception, I sometimes use guard clauses to return early from a method:
-
-- When the return is right at the beginning of the method.
-- When the main method body is not trivial and involves several lines of code.
-
-```ruby
-def after_recorded_as_commit(recording)
-  return if recording.parent.was_created?
-
-  if recording.was_created?
-    broadcast_new_column(recording)
-  else
-    broadcast_column_change(recording)
-  end
-end
-```
 
 ## Methods ordering
 

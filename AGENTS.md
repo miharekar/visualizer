@@ -6,7 +6,7 @@ This file provides guidance to AI coding agents working with this repository.
 
 Visualizer is a coffee telemetry and sharing app. It ingests brew history files and API uploads from Decent, Beanconqueror, Gaggiuino, GaggiMate, Smart Espresso Profiler (CSV), and other sources, then charts flow/pressure/temperature curves. Users manage roasters and coffee bags, add tasting notes, share shots publicly or with the community, and unlock metadata/tagging/older history with premium. An OAuth + basic-auth API allows third-party clients to upload and fetch shot data.
 
-# Token efficiency
+## Token efficiency
 
 Respond like smart caveman. Cut all filler, keep technical substance. Applies to replies to me, not to text drafted in my voice (PR comments, review replies).
 - Drop articles (a, an, the), filler (just, really, basically, actually).
@@ -21,8 +21,7 @@ Respond like smart caveman. Cut all filler, keep technical substance. Applies to
 
 ```bash
 bin/setup              # install gems, prepare DB, clear logs/tmp, start bin/dev unless --skip-server
-bin/dev                # Overmind: Rails server on PORT (3000 default), tailwind watcher, SolidQueue worker, Hot Cell
-PORT=4000 bin/dev      # override port
+bin/dev                # Overmind: Rails server on port 3000, tailwind watcher, SolidQueue worker, Herb, Hot Cell
 bin/jobs               # run SolidQueue supervisor/worker if you want it outside bin/dev
 ```
 
@@ -41,7 +40,7 @@ bin/ci                                  # CI pipeline (style, security, tests, s
 env RAILS_ENV=test bin/rails db:seed:replant # must pass in CI
 ```
 
-`bin/ci` runs: bin/setup --skip-server, RuboCop, bundler-audit, importmap audit, Brakeman, Betterleaks audit, Rails tests, JavaScript tests, and `db:seed:replant`.
+`bin/ci` runs: bin/setup --skip-server, RuboCop, rustywind check, bundler-audit, importmap audit, Brakeman, Betterleaks audit, Rails tests, JavaScript tests, and `db:seed:replant`. When everything passes it also runs `gh signoff`, which marks the commit as ready on GitHub.
 Use `PARALLEL_WORKERS=10` for Rails test runs and `bin/ci`; default CPU-count parallelism can exhaust local Postgres connections.
 Parser fixtures for upload/tests live in `test/files/`.
 
@@ -69,22 +68,7 @@ bin/rails tailwindcss:watch # usually handled by bin/dev
 
 ### Hot Cell
 
-Image variants run in the `hotcell` Kamal accessory, built from `hotcell/` and pushed as `ghcr.io/miharekar/visualizer-hotcell:latest`. App deploys never touch it. In development `bin/dev` runs it as the `cell` process; restart that after changing `hotcell/`.
-
-Rebuild and reboot it after changing `hotcell/` or `.ruby-version`, after bumping Hot Cell gems, and periodically for libvips and Ubuntu security patches:
-
-```bash
-docker buildx build --pull --no-cache --platform linux/amd64,linux/arm64 --build-arg RUBY_VERSION=$(cat .ruby-version) -t ghcr.io/miharekar/visualizer-hotcell:latest --push hotcell
-bundle exec kamal accessory reboot hotcell   # pulls :latest and replaces the container; image calls fail for a few seconds
-bundle exec kamal accessory details hotcell  # expect "(healthy)" on hvapp and hvapp2
-```
-
-- `--pull --no-cache` takes the newest Ruby base image and reruns `apt-get upgrade`; a cached build ships the old libvips.
-- Changing only the accessory's settings in `config/deploy.yml` needs just the reboot.
-- libvips decodes images in memory (`VIPS_DISC_THRESHOLD` in `hotcell/config.rb`); its default temp file for images over 100 MB decoded can't fit under the cell's `file_size`. A worker fits about 460 MB decoded (11000×11000 RGBA); bigger images fail permanently and `ProcessImageJob` purges them.
-- Bumping Hot Cell: set one version for `hotcell-client` in `Gemfile` and for `hotcell-server` and `activestorage-hotcell-server` in `hotcell/Gemfile`, then run `bundle install` and `BUNDLE_GEMFILE=hotcell/Gemfile bundle install`. Dependabot only watches the root `Gemfile`, so never ship its `hotcell-client` bump without the cell side. Build the cell image, push to `main`, then reboot the cell as soon as the CI deploy finishes; until both sides match, a protocol change fails calls with transient `protocol` errors.
-- Updating the cell's other gems (ruby-vips, image_processing, ffi): `BUNDLE_GEMFILE=hotcell/Gemfile bundle update --all`, then rebuild and reboot.
-- On Rails 8.2: replace `hotcell-client` with `activestorage-hotcell-client` (same version), delete `HotCellImageTransformer` from `config/initializers/hotcell.rb` and the `hotcell.variant_transformer` initializer from `config/application.rb`, and set `config.active_storage.variant_processor = ActiveStorage::HotCell::Client::Transformers::Image::Vips` instead of `:disabled`.
+Image variants run in the `hotcell` Kamal accessory, built from `hotcell/`; app deploys never touch it. In development `bin/dev` runs it as the `cell` process; restart that after changing `hotcell/`. Read `hotcell/README.md` before changing `hotcell/`, `.ruby-version` or any Hot Cell gem (including Dependabot bumps of `hotcell-client`), upgrading to Rails 8.2, or rebuilding or rebooting the accessory.
 
 ## Architecture Overview
 
@@ -120,26 +104,7 @@ bundle exec kamal accessory details hotcell  # expect "(healthy)" on hvapp and h
 
 ### State machines
 
-Conventions are in `STYLE.md` (State). Every machine, where its rules live:
-
-| Machine | States | Stored in | Owner | Guard | Side effects | Tests |
-|---|---|---|---|---|---|---|
-| Account | unconfirmed → active, unconfirmed or active → disabled, disabled → active | `users.account_status` (Postgres enum), plus the `confirmed_at` fact | `User::Account` | transition validator | disabling makes profile and shots private; the daily cleanup deletes stale unconfirmed users without shots (those with shots stay unconfirmed and can resend the email) | `test/models/user/account_test.rb`, `test/controllers/unconfirmed_user_test.rb`, `test/controllers/disabled_user_test.rb`, `test/jobs/unconfirmed_user_cleanup_job_test.rb` |
-| Subscription status | trialing, active, canceling, past_due, paused, ended; nil = unknown | `users.subscription_status` (Postgres enum), plus `premium_expires_at` and `supporter` | provider maps (`STATUSES`) in `CreemWebhookHandler` and `LemonSqueezyWebhookHandler`, applied through `User::Subscription#sync`; read by `User::Subscription#state` | the provider is the source of truth; unknown statuses keep the previous value and go to AppSignal | none; access is still `premium?` (`supporter` or a future `premium_expires_at`) regardless of status; `past_due` only counts while `premium_expires_at` is within `User::Subscription::LAPSE_GRACE` (after that the state is `lapsed`), which drives the header status line and past-due banner; `PremiumFeedbackJob` skips supporters and `past_due` users still within that grace | `test/models/user/subscription_test.rb`, `test/models/creem_webhook_handler_test.rb`, `test/models/lemon_squeezy_webhook_handler_test.rb`, `test/jobs/premium_feedback_job_test.rb` |
-| Coffee management | off ⇄ on, on → suspended → on or off | `users.coffee_management` (Postgres enum) | `User::Subscription` (`lapse`, `resume`); the settings form sets only on or off; `coffee_management_enabled?` is `premium? && on` | transition validator | `CoffeeManagementUpdateJob` links or unlinks bags; `PremiumLapseJob` suspends after `User::Subscription::LAPSE_GRACE` (14 days); regaining premium resumes `suspended` to `on` | `test/models/user/subscription_test.rb`, `test/jobs/premium_lapse_job_test.rb` |
-| Journal access | boolean, gated by `premium?` | `users.journal_enabled` | `User` | none | none | none |
-| Coffee bag freezer | fresh, frozen, defrosted | `frozen_date`, `defrosted_date` | `CoffeeBag::Freezer` | PORO guards + date validation | none; `by_brewability` restates the rule in SQL | `test/models/coffee_bag/freezer_test.rb` |
-| Coffee bag archive | active, archived | `archived_at` | `CoffeeBag#archive`, `#restore` | method guards | YearlyBrew counts bags archived per year | `test/models/coffee_bag_test.rb` |
-| Share code | active, deleted | `shared_shots.created_at` | `SharedShotCleanupJob` | creating needs a signed-in user (`ShotsController#share`, `#beanconqueror`); using a code needs none | hourly cleanup deletes codes older than 1 h, so they work for 1-2 h (kept on purpose, `openapi.yaml` documents it) | `test/jobs/shared_shot_cleanup_job_test.rb`, `test/controllers/shots_controller_test.rb` |
-| Scraper progress | starting, fetching, retrying, extracting, finalizing | `CoffeeBagScraper::STEPS` (label and progress per step) | `CoffeeBagScraper` | `STEPS.fetch` in `run_step` | ActionCable broadcasts (`starting` is client-only); the form renders the steps from `STEPS` and `coffee_bag_scraper_controller.js` reads order and progress from the DOM | `test/lib/coffee_bag_scraper_test.rb`, `test/javascript/coffee_bag_scraper_controller_test.mjs` |
-| Journal cell (JS) | clean, unsaved, saving, failed; saving and failed imply unsaved | `data-unsaved`, `data-saving`, `data-failed` | `journal_table_controller.js` | none | `journal_navigation_controller.js` waits while any cell is saving | `test/javascript/journal_table_controller_test.mjs`, browser tests |
-
-Adding a state:
-
-1. Add a migration with `add_enum_value :<type>, "<value>"`, on its own. Postgres can't use a new enum value inside the transaction that adds it, so any backfill goes in a second migration.
-2. Add the value to the model's `enum` list.
-3. Add its edges to `TRANSITIONS`. The graph test (`assert_transition_graph`) fails until every value has a row.
-4. Update the guards, the UI copy and this registry row.
+Conventions are in `STYLE.md` (State). `STATE_MACHINES.md` lists every machine with its states, storage, owner, guards, side effects and tests, plus the steps for adding a state. Read it before touching account status, subscription status, coffee management, journal access, the coffee bag freezer or archive, share codes, scraper progress or journal cells, and update it when a machine changes.
 
 Gotchas:
 
@@ -210,19 +175,10 @@ See `STYLE.md` for the canonical style rules. Key points for agents:
 - Model non-CRUD endpoints as resources, not custom actions on existing resources.
 - Prefer job classes that delegate to domain methods; use `_later` and `_now` conventions.
 
-### Imports, modules, and structure
-
-- Shared model behavior: `app/models/concerns` (use `ActiveSupport::Concern` when `included` or `class_methods` are needed).
-- Class-scoped modules: `app/models/<class>/` and include into the class (`Shot::Jsonable`).
-- Controller mixins: `app/controllers/concerns` (`Authentication`, `Authorization`, etc.).
-- App integrations/wrappers: `app/lib` (autoloaded). Keep experiments in `lib/misc`.
-- Frontend JS uses Importmap (no Node/Webpack); manage pins in `config/importmap.rb`.
-
 ### Formatting and naming
 
 - Ruby: 2-space indent; follow RuboCop `rubocop-rails-omakase` defaults and any local overrides.
 - Filenames: Stimulus controllers are kebab-case; controller classes are camelCase identifiers.
-- Rails naming conventions apply for classes, modules, and files.
 - In JavaScript, prefer one-line early returns whenever they keep the code clear.
 
 ### Types and data handling
