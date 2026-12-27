@@ -27,6 +27,7 @@ default: &defaults
   #   - SystemStackError
   ignore_errors:
     - ActionController::BadRequest
+    - ActionController::UnknownFormat
     - ActionDispatch::Http::MimeNegotiation::InvalidType
 
   # See https://docs.appsignal.com/ruby/configuration/options.html for
