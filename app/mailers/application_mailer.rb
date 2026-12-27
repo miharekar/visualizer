@@ -5,9 +5,8 @@ class ApplicationMailer < ActionMailer::Base
   layout "mailer"
   helper_method :notification_exists?
 
-  rescue_from(Exception) do
-    Appsignal.report_error(it)
-    raise it
+  rescue_from(Postmark::InactiveRecipientError) do
+    Rails.logger.warn("Skipped email to inactive recipient")
   end
 
   private
