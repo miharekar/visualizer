@@ -23,4 +23,14 @@ class AirtableUploadRecordJobTest < ActiveJob::TestCase
       end
     end
   end
+
+  test "retries when another job created the table first" do
+    info = @identity.airtable_info
+    stub_request(:patch, "https://api.airtable.com/v0/#{info.base_id}/#{info.tables["Shots"]["id"]}")
+      .to_return(status: 422, body: {error: {type: "DUPLICATE_TABLE_NAME", message: "A table already exists with that name."}}.to_json)
+
+    assert_enqueued_with(job: AirtableUploadRecordJob, args: [@shot]) do
+      AirtableUploadRecordJob.perform_now(@shot)
+    end
+  end
 end

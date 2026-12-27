@@ -16,6 +16,8 @@ class AirtableJob < ApplicationJob
       else
         Appsignal.report_error(airtable_error)
       end
+    elsif airtable_error.matches_error_type?("DUPLICATE_TABLE_NAME") && executions < 3
+      retry_job(wait: 1.minute)
     elsif airtable_error.matches_error_type?("TOO_MANY_RECORDS_IN_BASE")
       airtable_error.user.alert_airtable_base_full
     else
