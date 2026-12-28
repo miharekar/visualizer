@@ -1,10 +1,6 @@
 # Visualizer
 
-This file provides guidance to AI coding agents working with this repository.
-
-## What is Visualizer?
-
-Visualizer is a coffee telemetry and sharing app. It ingests brew history files and API uploads from Decent, Beanconqueror, Gaggiuino, GaggiMate, Smart Espresso Profiler (CSV), and other sources, then charts flow/pressure/temperature curves. Users manage roasters and coffee bags, add tasting notes, share shots publicly or with the community, and unlock metadata/tagging/older history with premium. An OAuth + basic-auth API allows third-party clients to upload and fetch shot data.
+Coffee telemetry and sharing app. Ingests brew files and API uploads from Decent, Beanconqueror, Gaggiuino, GaggiMate, Meticulous, Smart Espresso Profiler (CSV) and others, then charts flow/pressure/temperature curves. Users manage roasters and coffee bags, add tasting notes and share shots; Premium unlocks metadata, tagging, coffee management and older history. Third-party clients use the OAuth + basic-auth API.
 
 ## Token efficiency
 
@@ -15,187 +11,112 @@ Respond like smart caveman. Cut all filler, keep technical substance. Applies to
 - Technical terms stay exact. Code blocks unchanged.
 - Pattern: [thing] [action] [reason]. [next step].
 
-## Development Commands
+## Safety
 
-### Setup and server
+- With `POSTGRES_PASSWORD` set, the development environment connects to `visualizer_production` on port 15432 (`config/database.yml`). Check it is unset before any `bin/rails` command outside the test environment, `bin/setup` or `bin/ci` (both run `db:prepare`).
+- Pushing to `main` deploys to production once tests pass.
+- `bin/ci` ends with `gh signoff`, which marks the commit as ready on GitHub.
+- Never commit keys or secrets. They belong in Rails credentials; `.env` and `.mise.toml` are not gitignored.
 
-```bash
-bin/setup              # install gems, prepare DB, clear logs/tmp, start bin/dev unless --skip-server
-bin/dev                # Overmind: Rails server on port 3000, tailwind watcher, SolidQueue worker, Herb, Hot Cell
-bin/jobs               # run SolidQueue supervisor/worker if you want it outside bin/dev
-```
+## Read first
 
-Development URL: http://localhost:3000  
-Create a user at `/registrations/new` (Turnstile verification only runs in production).
+| Before touching | Read |
+|---|---|
+| Any Ruby or JavaScript | `STYLE.md` |
+| Account or subscription status, coffee management, journal access, coffee bag freezer or archive, share codes, scraper progress, journal cells | `STATE_MACHINES.md`; update it when a machine changes |
+| `hotcell/`, `.ruby-version`, any Hot Cell gem (including Dependabot bumps of `hotcell-client`), the Rails 8.2 upgrade | `hotcell/README.md` |
+| Journal browser tests | `test/browser/README.md` |
+| Update posts (`docs/updates/`) | `docs/updates/README.md` |
 
-### Testing
-
-```bash
-PARALLEL_WORKERS=10 bin/rails test      # full Minitest suite (10 workers)
-node --test test/javascript/*_test.mjs   # native JavaScript tests (Node 22.15+)
-bin/rails test test/models/shot_test.rb # single file
-bin/rails test test/models/shot_test.rb:123 # single test by line number
-bin/rails test test/models/shot_test.rb -n /test_name/ # single test by name
-bin/ci                                  # CI pipeline (style, security, tests, seeds)
-env RAILS_ENV=test bin/rails db:seed:replant # must pass in CI
-```
-
-`bin/ci` runs: bin/setup --skip-server, RuboCop, rustywind check, bundler-audit, importmap audit, Brakeman, Betterleaks audit, Rails tests, JavaScript tests, and `db:seed:replant`. When everything passes it also runs `gh signoff`, which marks the commit as ready on GitHub.
-Use `PARALLEL_WORKERS=10` for Rails test runs and `bin/ci`; default CPU-count parallelism can exhaust local Postgres connections.
-Parser fixtures for upload/tests live in `test/files/`.
-
-### Database
+## Commands
 
 ```bash
-bin/rails db:prepare   # create DBs and run migrations
-bin/rails db:migrate   # apply new migrations
-bin/rails db:reset     # drop/create/migrate primary DB
-bin/rails db:seed      # load seed data
+bin/setup --skip-server                  # install gems, prepare DB, clear logs/tmp
+bin/dev                                  # Rails on :3000, Tailwind watcher, Solid Queue, Herb, Hot Cell
+PARALLEL_WORKERS=10 bin/rails test       # full Rails suite
+bin/rails test test/models/shot_test.rb:123
+node --test test/javascript/*_test.mjs   # Node 22.15+
+PARALLEL_WORKERS=10 bin/ci               # everything: setup, style, security, tests, seeds, signoff
 ```
 
-Primary data lives in Postgres (`primary`).
+- Always set `PARALLEL_WORKERS=10` for the full suite and `bin/ci`; the CPU-count default can exhaust local Postgres connections.
+- Create a development user at `/registrations/new` (Turnstile only runs in production).
 
-### Other utilities
+Before finishing, run what matches the change:
 
-```bash
-bin/rubocop            # rubocop-rails-omakase baseline
-bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
-bin/bundler-audit
-bin/importmap audit
-bin/betterleaks-audit
-bin/rails tailwindcss:watch # usually handled by bin/dev
-```
+| Changed | Run |
+|---|---|
+| Ruby | `bin/rubocop` and the relevant tests |
+| Views | `rustywind` and `htmlbeautifier` on changed templates |
+| JavaScript | Prettier on changed files, JavaScript tests |
+| Auth, billing or dependencies | also `bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error`, `bin/bundler-audit`, `bin/importmap audit`, `bin/betterleaks-audit` |
+| Seeds, or models they create | `env RAILS_ENV=test bin/rails db:seed:replant` |
+| Web-served images | `oxipng -o max --strip safe <file>` or `jpegoptim --strip-all <file>` on Linux; `/Applications/ImageOptim.app/Contents/MacOS/ImageOptim <file>` on macOS (wait for the file size to drop). All rewrite in place |
 
-### Hot Cell
+## Architecture
 
-Image variants run in the `hotcell` Kamal accessory, built from `hotcell/`; app deploys never touch it. In development `bin/dev` runs it as the `cell` process; restart that after changing `hotcell/`. Read `hotcell/README.md` before changing `hotcell/`, `.ruby-version` or any Hot Cell gem (including Dependabot bumps of `hotcell-client`), upgrading to Rails 8.2, or rebuilding or rebooting the accessory.
+Rails 8 with Postgres, Solid Queue/Cache/Cable, Propshaft, Importmap, Turbo, Stimulus, Tailwind and Highcharts. No Node build step. AppSignal handles monitoring. Models use UUID primary keys.
 
-## Architecture Overview
+### Where code goes
 
-### Data and storage
+- `app/models/concerns`: behavior shared between models. `app/models/<class>/`: modules and objects belonging to one class (`Shot::Jsonable`, `User::Subscription`).
+- `app/controllers/concerns`: controller mixins.
+- `app/lib`: integration and service wrappers (Creem, Lemon Squeezy, OpenAI, scraper).
+- `config/recurring.yml`: scheduled jobs.
 
-- ActiveRecord primary DB is Postgres.
-- ActiveStorage uses disk in test (`test`, `tmp/storage`), the `local_r2` S3 service (bucket `visualizer-development`) in development, and the `r2` S3 service (bucket `visualizer`) in production; all in `config/storage.yml`.
-- Shot data lives in the service named by `config.x.shot_data_service`: `shot_data_test` (disk, `tmp/shot_data`), `shot_data_development` (bucket `visualizer-shot-data-development`), `shot_data_production` (bucket `visualizer-shot-data`).
-- Image variants are processed in a Hot Cell sidecar (`hotcell/`, Kamal accessory `hotcell`), never in the app; the app has no libvips. Updating, rebuilding, and rebooting it: see Hot Cell under Development Commands.
-- Solid Cache backs Rails caching; AppSignal handles monitoring/tracing.
-- All tables use UUID primary keys (see `db/schema.rb`).
+### Shot data
 
-### Concerns & modules
+- Uploads go through `Shot.from_file`, which dispatches to `app/models/parsers`. Parser fixtures live in `test/files/`.
+- `ShotData` is a plain object, not a table: one gzipped JSON object per shot at `shots/<shot_id>` in the service named by `config.x.shot_data_service`. `Shot#shot_data` loads it lazily and returns nil without a request when `shots.parser` is nil.
+- Code that only needs the parser or profile flag reads `shots.parser`/`shots.has_profile`, never `shot_data`.
+- To write, assign `shot_data=`, or change it in place under `@shot.with_lock` and call `shot_data_will_change!`. The next save uploads inside the transaction (a failed upload rolls back), sets `parser`/`has_profile` and bumps `updated_at`.
+- Brewdata edits (`Shots::Editing#apply_brewdata_updates`) write only String values that differ (by `to_s`) in existing Hash groups, so untouched values keep their types and an unchanged form uploads nothing. `parser` can't be edited.
 
-- Shared model behavior lives in `app/models/concerns`; use `ActiveSupport::Concern` when you need `included` blocks or `class_methods` (`Airtablable`, `Sluggable`, `Squishable`).
-- Pure helper mixins can remain as plain modules in concerns (`Bsearch`, `DateParseable`, `ShotPresenter`).
-- Class-scoped modules live under the class name in `app/models/<class>/` and are included in the class (e.g., `Shot::Jsonable`, `ShotData::Profile`, `ShotChart::Process`).
-- Controller mixins live in `app/controllers/concerns` (`Authentication`, `Authorization`, `Filterable`, `Paginatable`); prefer these over fat controllers.
-- Integration/service wrappers live in `app/lib` (autoloaded); keep `lib/misc` for experiments only.
+### Images
 
-### Domain model
+Variants are processed in the Hot Cell sidecar, never in the app, which has no libvips. App deploys don't touch the sidecar. In development it is the `cell` process of `bin/dev`; restart that after changing `hotcell/`.
 
-- `User` has password + optional WebAuthn passkeys, premium flags, time zone/skin preferences, and many `Session` records.
-- `Shot` is the core brew record with profile metadata, attachments, tags, and optional `ShotData` for charting.
-- `ShotData` is a plain object: data, timeframe, brewdata, profile_fields, extra, plus `ShotData::Profile`. `parser_name` detects the source. It is one gzipped JSON object per shot at `shots/<shot_id>` in R2, loaded lazily by `Shot#shot_data`, and nil without a request when `shots.parser` is nil.
-- Writes: parsers assign `shot_data=` on create or re-upload; brewdata edits change it in place and call `shot_data_will_change!` under `@shot.with_lock`. The next save uploads inside the save transaction (a failed upload rolls back), sets `parser`/`has_profile`, and bumps `updated_at` on persisted shots. Code that only needs the parser or profile flag reads the `shots` columns, never `shot_data`.
-- Deleting a shot enqueues `ShotDataDeleteJob` after commit.
-- Brewdata edits (`Shots::Editing#apply_brewdata_updates`) write only String values in Hash groups that differ from the current value (by `to_s`), so untouched values keep their types and an unchanged form uploads nothing; `parser` and unknown groups can't be edited.
-- `CoffeeBag` belongs to a `Roaster`; canonical roaster/bag records back autocomplete and community sharing.
-- Coffee bag freezer lifecycle uses `frozen_date` and `defrosted_date` naming consistently across model/controller/views/API. Freezer events are `freezer.put_in` and `freezer.take_out`.
-- `SharedShot` issues short codes for public shares and Beanconqueror deep links; `ShotTag`/`Tag` provide tagging.
-- `Update`, `Stats`, `YearlyBrew`, and `Community` controllers back the public change log and discovery pages.
+### Access and authorization
 
-### State machines
+- `Access` (`app/models/access.rb`) is the only place for tier limits: history windows, search, downloads, daily uploads, API rate limits and page size. Use `Current.access` instead of hardcoding limits or checking `premium?` for them.
+- Action Policy (`ShotPolicy`) governs shot ownership.
+- `AuthConstraint.admin?` gates `/jobs` (Mission Control) and `/pghero`.
 
-Conventions are in `STYLE.md` (State). `STATE_MACHINES.md` lists every machine with its states, storage, owner, guards, side effects and tests, plus the steps for adding a state. Read it before touching account status, subscription status, coffee management, journal access, the coffee bag freezer or archive, share codes, scraper progress or journal cells, and update it when a machine changes.
+### API
 
-Gotchas:
+- Endpoints under `/api` accept Doorkeeper tokens (`read`/`upload`/`write` scopes) or HTTP basic auth, never session cookies. `Api::BaseController#json_request?` is always true, so failures render JSON.
+- `openapi.yaml` must match `config/routes.rb` and controller behavior. Check it on every API behavior change, even when routes stay the same: fields, visibility, auth, scopes, parameters, redirects, deprecated aliases.
+- When `openapi.yaml` changes, bump `info.version` once per branch relative to `main`, not per commit.
 
-- Never define `freeze` or `frozen?`. ActiveRecord freezes a record after a rolled-back save when `frozen?` returns true.
-- `where.not(id: X.select(:fk))` matches nothing when `fk` can be NULL. Use `where.missing(:association)`.
-- `where.not(col: value)` drops NULLs. Use `IS DISTINCT FROM` when NULL rows should match.
+### Developer access
+
+- Registering or editing OAuth apps needs `developer_access?` (`developer?` grandfathers earlier developers, or `premium?`). Viewing and deleting your own apps never does.
+- After Premium lapses, `developer_integrations_active?` keeps OAuth apps working for `LAPSE_GRACE`. Then `Api::BaseController#reject_suspended_developer`, `allow_grant_flow_for_client` and `Oauth::TokensController` refuse the app without revoking anything. `DeveloperLapseJob` sends the reminder emails, tracked in `users.communication`.
+- Personal access tokens are Doorkeeper tokens with a NULL `application_id`. Every account may have one active token; more need `premium?` (not the `developer` flag). The check runs under `with_lock`. They are never suspended.
+- Token introspection is disabled.
+
+### Billing
+
+- Creem handles checkout, portal and webhooks. Lemon Squeezy only serves existing subscribers (portal and webhooks).
 - Webhooks are triggers. Fetch the provider's current state instead of trusting the snapshot inside the event.
 
-### Ingestion & API
+### Airtable
 
-- Shot uploads go through `Shot.from_file` (dispatches parsers under `app/models/parsers`) from the web UI or `/api/shots/upload`.
-- API controllers (`/api/shots`, `/api/roasters`, `/api/coffee_bags`, `/api/me`) accept Doorkeeper OAuth tokens (`read`/`upload`/`write` scopes) or HTTP basic auth; session cookies are not used. `Api::BaseController#json_request?` is always true, so premium/authorization failures render JSON regardless of the request format.
-- Coffee bag API is root-level (`/api/coffee_bags`) and supports optional `roaster_id` query filtering.
-- Shots can be downloaded as JSON/CSV/TCL profiles via `/api/shots/:id/profile` and shared via `/api/shots/shared?code=...`.
-- OAuth apps are managed at `/oauth/applications` after login.
-- Registering/editing OAuth apps needs `User#developer_access?` (`developer?` grandfathers earlier developers, or `premium?`); viewing and deleting your own apps never does. Personal access tokens (Doorkeeper access tokens with `application_id` NULL, created in profile settings via `PersonalAccessTokensController`) are separate: every account may have one active token (30/90/365 days), more need `premium?` (not the `developer` flag), and the one-token check runs under `with_lock`. After Premium lapses, `developer_integrations_active?` keeps OAuth apps working for `LAPSE_GRACE`, then `Api::BaseController#reject_suspended_developer`, `allow_grant_flow_for_client` and `Oauth::TokensController` refuse the app without revoking anything; personal tokens are never suspended. `DeveloperLapseJob` sends the OAuth app reminder emails (tracked in `users.communication`). Token introspection is disabled.
-- Keep `openapi.yaml` tightly aligned with `config/routes.rb` and controller behavior (auth requirements, scopes, response shapes, redirects, and deprecated aliases).
-- When `openapi.yaml` changes, bump `info.version` once relative to `main` for the branch/PR. Reuse that version for subsequent edits on the same branch; do not bump per commit.
-- Any API behavior change also requires checking whether `openapi.yaml` must be updated, even if the route itself did not change (for example response fields, visibility rules, auth behavior, or parameter semantics).
+- When adding attributes to `Airtablable` models, update the mapper in `app/models/airtable/` (`STANDARD_FIELDS`, `FIELD_OPTIONS`) so sync stays bidirectional, and the metadata stub in `test/factories/airtable_infos.rb` so tests don't issue unstubbed field-creation requests.
+- Rich text notes are deliberately one-way: `OUTBOUND_ONLY_FIELDS` are pushed as plain text and never synced back.
 
-### Authentication & authorization
+## Gotchas
 
-- Sessions are cookie-based (`Session` records); login via password, registration, and passkeys (WebAuthn).
-- Doorkeeper manages OAuth applications/tokens; `AuthConstraint.admin?` gates Mission Control Jobs and PgHero.
-- Action Policy governs shot ownership for updates/destroys; non-premium users have a best-effort 10 shots/day creation cap and only see recent history.
+- Never define `freeze`, `frozen?`, `dup`, `clone` or `hash` on a model. ActiveRecord freezes a record after a rolled-back save when `frozen?` returns true. Freezer events are `freezer.put_in` and `freezer.take_out`.
+- `where.not(id: X.select(:fk))` matches nothing when `fk` can be NULL. Use `where.missing(:association)`.
+- `where.not(col: value)` drops NULLs. Use `IS DISTINCT FROM` when NULL rows should match.
+- Prosopite raises on N+1 queries in development. Fix the query instead of allowlisting it.
+- Don't put time-dependent values (such as `Date.current`-based counters) inside cached list/card fragments; use persisted fields.
+- Tests block network access. Stub requests with WebMock and build records with FactoryBot.
 
-### Background jobs
+## Style
 
-- ActiveJob uses Solid Queue. Run with `bin/jobs`; recurring tasks live in `config/recurring.yml`.
-- Mission Control Jobs is mounted at `/jobs` for admins; PgHero at `/pghero`.
-- Jobs handle Airtable sync, image processing, R2 shot data deletion, dropdown population, premium notifications, and web push delivery.
+`STYLE.md` is canonical for Ruby, JavaScript and tests. For views:
 
-### Frontend stack
-
-- Rails 8 with Propshaft + Importmap; Turbo + Stimulus controllers in `app/javascript/controllers`.
-- Tailwind CSS via `tailwindcss-rails`; charts built with Highcharts modules pinned in `config/importmap.rb`.
-- Server-rendered views rely on Turbo streams; no Node/webpack—stick to importmap pins and asset helpers.
-
-### Billing, notifications, integrations
-
-- Premium handled through Creem (checkout, customer portal, webhooks) and Lemon Squeezy (existing subscribers' portal and webhooks); customer IDs for Creem, Lemon Squeezy and Stripe live on `User`; premium unlocks tagging, metadata fields, coffee management, older shots, and removal of daily upload limits.
-- Airtable integration (OmniAuth) syncs roasters/bags via the `Airtablable` concern; webhook refresh jobs keep data in sync.
-- Web push notifications fire on shot creation for subscribed users.
-
-### Testing & security notes
-
-- Minitest with parallelization; FactoryBot and WebMock are available (network blocked in tests by default).
-- When adding Airtable table fields, update the Airtable metadata factory stub in `test/factories/airtable_infos.rb` so tests do not issue unstubbed field-creation requests.
-- When adding attributes to Airtable-synced models (`Airtablable`), also update the corresponding mapper under `app/models/airtable/` (for example `STANDARD_FIELDS` and `FIELD_OPTIONS`) so sync stays bidirectional. Rich text notes are the deliberate exception: they sit in `OUTBOUND_ONLY_FIELDS` and are pushed to Airtable as plain text, but edits made in Airtable are never synced back.
-- Keep secrets in `.env`/Rails credentials or `.mise.toml`; never commit keys or S3/Lemon Squeezy secrets.
-- When touching auth/billing/dependencies, run `bin/ci` or at least RuboCop + security checks (Brakeman, Bundler Audit, Importmap audit, Betterleaks).
-
-## Coding style guidelines
-
-See `STYLE.md` for the canonical style rules. Key points for agents:
-
-### Ruby/Rails
-
-- Prefer expanded conditionals over guard clauses for readability.
-- Use guard clauses only for early returns at the very top when the main body is non-trivial.
-- Do not assign values inside conditionals; assign first, then branch on the result.
-- Order methods: class methods, public (with `initialize` first), then `private` methods.
-- Order methods vertically by invocation flow (top calls next, etc.).
-- Use `!` only when there is a non-`!` counterpart; do not use `!` to signal destructiveness.
-- Prefer `return` over `return nil`; use explicit `nil` only when clarity benefits.
-- Do not indent method bodies under visibility modifiers; put `private` on its own line.
-- Keep controllers thin; call model/domain APIs directly. Services/form objects are allowed but not special.
-- Model non-CRUD endpoints as resources, not custom actions on existing resources.
-- Prefer job classes that delegate to domain methods; use `_later` and `_now` conventions.
-
-### Formatting and naming
-
-- Ruby: 2-space indent; follow RuboCop `rubocop-rails-omakase` defaults and any local overrides.
-- Filenames: Stimulus controllers are kebab-case; controller classes are camelCase identifiers.
-- In JavaScript, prefer one-line early returns whenever they keep the code clear.
-
-### Types and data handling
-
-- Use ActiveRecord validations and types; prefer explicit casting/parsing in models when needed.
-- Keep DB access in models; avoid heavy logic in controllers.
-
-### Error handling and control flow
-
-- Avoid exceptions for routine control flow; use validations/return values where possible.
-- Use `create!`/`save!` when you want exceptions to bubble; otherwise handle failures explicitly.
-
-### Views and CSS
-
-- For view edits, run `rustywind` and `htmlbeautifier` on changed templates.
-- Use Tailwind utility classes (no custom webpack). Respect existing component patterns.
-- Avoid time-dependent computed values (for example `Date.current`-based counters) inside cached list/card fragments; prefer persisted fields in cached UI.
-- Visualizer is not accessibility-focused: don't add `aria-*`, `role`, or table `scope` attributes, or screen-reader-only (`sr-only`) content. Keep only what a library needs to work (stimulus-autocomplete finds options via `role="option"`).
-- Run Prettier on changed JavaScript files.
-- Optimize every new or changed web-served image with ImageOptim before committing: `/Applications/ImageOptim.app/Contents/MacOS/ImageOptim path/to/image.png` (rewrites the file in place; wait for the file size to drop). On Linux use `oxipng -o max --strip safe path/to/image.png` for PNGs and `jpegoptim --strip-all path/to/image.jpg` for JPEGs (both rewrite in place).
+- Use Tailwind utility classes and existing component patterns.
+- Visualizer is not accessibility-focused: don't add `aria-*`, `role`, table `scope` attributes or `sr-only` content. Keep only what a library needs (stimulus-autocomplete finds options via `role="option"`).

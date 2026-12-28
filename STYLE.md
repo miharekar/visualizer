@@ -1,14 +1,14 @@
 # Style
 
-I aim to write code that is a pleasure to read, and I have a lot of opinions about how to do it well. Writing great code is essential to this project, and I deliberately set a high bar for every code change anyone contributes. I care about how code reads, how code looks, and how code makes you feel when you read it.
+I aim to write code that is a pleasure to read, and I set a high bar for every change. I care about how code reads, how it looks, and how it makes you feel when you read it.
 
-I love discussing code. If you have questions about how to write something, or if you detect some smell you are not quite sure how to solve, please ask away to other programmers. A Pull Request is a great way to do this.
+When writing something new, find similar code in the app and follow it. If something smells and you're not sure how to solve it, ask. A pull request is a great place for that.
 
-When writing new code, unless you are very familiar with my approach, try to find similar code elsewhere to look for inspiration.
+RuboCop (`.rubocop.yml`) owns formatting and the order of class macros. This file covers what it can't check.
 
-## Conditional returns
+## Conditionals
 
-In general, I prefer to use expanded conditionals over guard clauses.
+I prefer expanded conditionals over guard clauses, which get hard to read when they pile up.
 
 ```ruby
 # Bad
@@ -31,12 +31,7 @@ def todos_for_new_group
 end
 ```
 
-This is because guard clauses can be hard to read, especially when they are nested.
-
-As an exception, I sometimes use guard clauses to return early from a method:
-
-- When the return is right at the beginning of the method.
-- When the main method body is not trivial and involves several lines of code.
+A guard clause is fine when it sits right at the beginning of the method and the main body is several lines long:
 
 ```ruby
 def after_recorded_as_commit(recording)
@@ -50,61 +45,66 @@ def after_recorded_as_commit(recording)
 end
 ```
 
-## Block style
+Write `return`, not `return nil`.
 
-Prefer `it` for single-parameter blocks where it makes the code more readable.
+Assign first, then branch on the result:
 
 ```ruby
-# Good
-records.each { it.process }
+# Bad
+if (shared = SharedShot.find_by(code:))
+  render json: shared.shot
+end
 
-# Acceptable when clarity needs a name
-records.each do |record|
-  record.process
+# Good
+shared = SharedShot.find_by(code:)
+if shared
+  render json: shared.shot
 end
 ```
 
-## Simple predicates
+## Blocks
 
-Prefer one-line selection blocks with `it` when the logic is straightforward. Avoid extracting a helper for a one-liner.
+Prefer `it` for single-parameter blocks. Name the parameter when blocks are nested or the name makes the code clearer.
 
 ```ruby
-# Good
-active_transactions = transactions.select { now_ms.between?(it["period_start"], it["period_end"]) }
+shots.find_each { it.refresh_coffee_bag_fields }
+
+rows = values.flat_map { |kind, kind_values| Array(kind_values).map { |value| {kind:, value:} } }
 ```
 
-## Line breaks for arguments
+Don't extract a helper for a one-line block.
 
-Keep method calls on a single line when the arguments fit comfortably. Avoid multi-line formatting for short argument lists.
+## Line breaks
+
+Keep a call on one line when its arguments fit comfortably. There is no line length limit.
 
 ```ruby
 # Bad
 create(
   :shot,
   public: true,
-  profile_title: "Sweet Bloom",
-  start_time: recent_time
+  profile_title: "Sweet Bloom"
 )
 
 # Good
-create(:shot, public: true, profile_title: "Sweet Bloom", start_time: recent_time)
+create(:shot, public: true, profile_title: "Sweet Bloom")
 ```
 
-## Modern Ruby/Rails
+## Comments
 
-Adopt newer Ruby and Rails methods when they are clearer or reduce boilerplate, as long as they match existing project conventions.
+Avoid them. Make the code clear with names, and leave the why to git history and the pull request.
 
-## Methods ordering
+## Modern Ruby and Rails
 
-I order methods in classes in the following order:
+Use newer Ruby and Rails features when they are clearer or cut boilerplate, as long as they fit the surrounding code.
 
-1. `class` methods
-2. `public` methods with `initialize` at the top.
-3. `private` methods
+## Method order
 
-## Invocation order
+1. Class methods
+2. Public methods, with `initialize` at the top
+3. Private methods
 
-I order methods vertically based on their invocation order. This helps me understand the flow of the code.
+Within those groups, order methods by invocation, so the file reads from top to bottom:
 
 ```ruby
 class SomeClass
@@ -114,148 +114,89 @@ class SomeClass
   end
 
   private
+
   def method_1
     method_1_1
-    method_1_2
   end
 
   def method_1_1
     # ...
   end
 
-  def method_1_2
-    # ...
-  end
-
   def method_2
-    method_2_1
-    method_2_2
-  end
-
-  def method_2_1
-    # ...
-  end
-
-  def method_2_2
     # ...
   end
 end
 ```
 
-## To bang or not to bang
+Put a blank line after `private` and don't indent the methods under it.
 
-Should I call a method `do_something` or `do_something!`?
+## Bang methods
 
-As a general rule, I only use `!` for methods that have a correspondent counterpart without `!`. In particular, I don’t use `!` to flag destructive actions. There are plenty of destructive methods in Ruby and Rails that do not end with `!`.
+Only use `!` when there is a counterpart without it. It doesn't flag destructive actions; plenty of destructive methods in Ruby and Rails don't end with `!`.
 
-## Visibility modifiers
+## Errors
 
-I don't indent method bodies under visibility modifiers.
+Use validations and return values for failures you expect. Use `save!`, `create!` and `update!` when a failure means a bug and the exception should bubble up.
+
+## Controllers and models
+
+Thin controllers call a rich domain model directly. Plain Active Record calls in a controller are fine; anything more complex gets an intention-revealing method on the model:
 
 ```ruby
-class SomeClass
-  def some_method
-    # ...
-  end
-
-  private
-  def some_private_method_1
-    # ...
-  end
-
-  def some_private_method_2
-    # ...
+class CoffeeBags::FreezersController < ApplicationController
+  def create
+    respond_with_transition(@coffee_bag.freezer.put_in, notice: "#{@coffee_bag.display_name} was frozen.")
   end
 end
 ```
 
-If a module only has private methods, I mark it `private` at the top and add an extra new line after it.
+I don't add a service layer between the two. A service or form object is fine when justified, but it's just another object, not a special artifact.
 
-```ruby
-module SomeModule
-  private
-
-  def some_private_method
-    # ...
-  end
-end
-```
-
-## CRUD controllers
-
-I model web endpoints as CRUD operations on resources (REST). When an action doesn't map cleanly to a standard CRUD verb, I introduce a new resource rather than adding custom actions.
+Endpoints are CRUD operations on resources. When an action doesn't map to a CRUD verb, add a resource instead of a custom action:
 
 ```ruby
 # Bad
-resources :cards do
-  post :close
-  post :reopen
+resources :coffee_bags do
+  member do
+    post :archive
+    post :restore
+  end
 end
 
 # Good
-resources :cards do
-  resource :closure
-end
-```
-
-## Controller and model interactions
-
-In general, I favor a vanilla Rails approach with thin controllers directly invoking a rich domain model. I don't use services or other artifacts to connect the two.
-
-Invoking plain Active Record operations is totally fine:
-
-```ruby
-class Cards::CommentsController < ApplicationController
-  def create
-    @comment = @card.comments.create!(comment_params)
+resources :coffee_bags do
+  scope module: :coffee_bags do
+    resource :archive, only: %i[create destroy]
   end
 end
 ```
 
-For more complex behavior, I prefer clear, intention-revealing model APIs that controllers call directly:
+Some older routes still use custom actions. Don't copy them.
+
+## Jobs
+
+Jobs are shallow and delegate to the domain model.
+
+When a job only calls one model method, don't write a job class. Declare it with `performs` (from `active_job-performs`), which generates the job and a `_later` method:
 
 ```ruby
-class Cards::GoldnessesController < ApplicationController
-  def create
-    @card.gild
-  end
-end
-```
+class CoffeeBag < ApplicationRecord
+  performs :refresh_shot_values
 
-When justified, it is fine to use services or form objects, but don't treat those as special artifacts:
+  after_save_commit :refresh_shot_values_later
 
-```ruby
-Signup.new(email_address: email_address).create_identity
-```
-
-## Run async operations in jobs
-
-As a general rule, I write shallow job classes that delegate the logic itself to domain models:
-
-- I typically use the suffix `_later` to flag methods that enqueue a job.
-- A common scenario is having a model class that enqueues a job that, when executed, invokes some method in that same class. In this case, I use the suffix `_now` for the regular synchronous method.
-
-```ruby
-module Event::Relaying
-  extend ActiveSupport::Concern
-
-  included do
-    after_create_commit :relay_later
-  end
-
-  def relay_later
-    Event::RelayJob.perform_later(self)
-  end
-
-  def relay_now
+  def refresh_shot_values
     # ...
   end
 end
+```
 
-class Event::RelayJob < ApplicationJob
-  def perform(event)
-    event.relay_now
-  end
+Write a job class for scheduled work, or when the job needs its own logic. Methods that enqueue a job end in `_later`:
+
+```ruby
+def delete_shot_data_later
+  ShotDataDeleteJob.perform_later(id)
 end
 ```
 
@@ -278,3 +219,32 @@ Pick the storage by the shape of the state:
 - Don't write state columns directly or through enum bang methods; call the transition.
 - Expose transitions as resources (`resource :archive`), not member actions.
 - Never define `freeze`, `frozen?`, `dup`, `clone` or `hash`.
+
+`CoffeeBag::Freezer` is a good example of derived state, `User::Account` of an enum. `STATE_MACHINES.md` lists every machine and the steps for adding a state.
+
+## JavaScript
+
+Prettier owns formatting. Unlike in Ruby, one-line early returns are welcome when they keep the code clear:
+
+```js
+queueSelect() {
+  if (this.selectQueued) return
+  this.selectQueued = true
+  // ...
+}
+```
+
+Stimulus controller filenames use snake_case (`journal_table_controller.js`).
+
+## Tests
+
+Name tests after behavior, build records with FactoryBot, and check the outcome instead of the implementation:
+
+```ruby
+test "put_in refuses a bag already in the freezer" do
+  coffee_bag = create_bag(frozen_date: Date.new(2025, 1, 10))
+
+  assert_not coffee_bag.freezer.put_in
+  assert_equal ["Bourbon is already in the freezer."], coffee_bag.errors[:base]
+end
+```
