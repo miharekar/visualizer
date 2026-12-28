@@ -149,10 +149,10 @@ GEM
       bigdecimal
       rexml
     crass (1.0.10)
-    cruise (0.3.1)
-    cruise (0.3.1-aarch64-linux-gnu)
-    cruise (0.3.1-arm64-darwin)
-    cruise (0.3.1-x86_64-linux-gnu)
+    cruise (0.4.0)
+    cruise (0.4.0-aarch64-linux-gnu)
+    cruise (0.4.0-arm64-darwin)
+    cruise (0.4.0-x86_64-linux-gnu)
     csv (3.4.0)
     date (3.7.1)
     debug (1.13.3)
@@ -437,7 +437,7 @@ GEM
     rb-fsevent (0.11.2)
     rb-inotify (0.11.1)
       ffi (~> 1.0)
-    rbs (4.4.0)
+    rbs (4.4.1)
       logger
       prism (>= 1.6.0)
       tsort
@@ -446,7 +446,7 @@ GEM
       prism (>= 1.6.0)
       rbs (>= 4.0.0)
       tsort
-    reactionview (0.6.2)
+    reactionview (0.6.3)
       actionview (>= 7.0)
       cruise (>= 0.3.0)
       herb (>= 0.11.3)
@@ -603,7 +603,7 @@ GEM
       websocket-extensions (>= 0.2.0)
     websocket-extensions (0.3.0)
     wisper (2.0.1)
-    zeitwerk (2.8.3)
+    zeitwerk (2.8.4)
 
 PLATFORMS
   aarch64-linux
