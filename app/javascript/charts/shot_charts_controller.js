@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import Highcharts from "highcharts"
 import "highcharts/modules/annotations"
-import { commonOptions } from "helpers/shot_chart_helpers"
+import { commonOptions } from "controllers/shot_chart_helpers"
 import { deepMerge, isObject } from "helpers/object_helpers"
 
 export default class extends Controller {

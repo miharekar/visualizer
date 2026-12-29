@@ -12,9 +12,9 @@ pin "@appsignal/stimulus", to: "@appsignal--stimulus.js" # @1.0.21
 pin "@rails/request.js", to: "@rails--request.js.js" # @0.0.13
 pin "@yaireo/tagify", to: "@yaireo--tagify.js" # @4.39.0
 pin "el-transition" # @0.0.7
-pin "highcharts" # @13.1.1
-pin "highcharts/highcharts-more", to: "highcharts--highcharts-more.js" # @13.1.1
-pin "highcharts/modules/annotations", to: "highcharts--modules--annotations.js" # @13.1.1
+pin "highcharts", preload: false # @13.1.1
+pin "highcharts/highcharts-more", to: "highcharts--highcharts-more.js", preload: false # @13.1.1
+pin "highcharts/modules/annotations", to: "highcharts--modules--annotations.js", preload: false # @13.1.1
 pin "match-sorter" # @8.4.6
 pin "remove-accents" # @0.5.0
 pin "stimulus-autocomplete" # @3.1.0
@@ -22,5 +22,6 @@ pin "tslib" # @2.9.1
 
 pin_all_from "app/javascript/channels", under: "channels"
 pin_all_from "app/javascript/controllers", under: "controllers"
+pin_all_from "app/javascript/charts", under: "controllers", to: "charts", preload: false
 pin_all_from "app/javascript/helpers", under: "helpers"
 pin_all_from "app/javascript/custom", under: "custom"
