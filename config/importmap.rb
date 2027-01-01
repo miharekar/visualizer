@@ -15,7 +15,7 @@ pin "el-transition" # @0.0.7
 pin "highcharts", preload: false # @13.1.1
 pin "highcharts/highcharts-more", to: "highcharts--highcharts-more.js", preload: false # @13.1.1
 pin "highcharts/modules/annotations", to: "highcharts--modules--annotations.js", preload: false # @13.1.1
-pin "match-sorter" # @8.4.6
+pin "match-sorter" # @8.4.12
 pin "remove-accents" # @0.5.0
 pin "stimulus-autocomplete" # @3.1.0
 pin "tslib" # @2.9.1
