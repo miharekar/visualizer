@@ -24,10 +24,6 @@ class YearlyBrew
     YearlyBrew::Community.new(year)
   end
 
-  memo_wise def previous_community
-    YearlyBrew::Community.new(year - 1)
-  end
-
   memo_wise def shots_this_year
     user.shots.where(start_time: utc_year(:current))
   end

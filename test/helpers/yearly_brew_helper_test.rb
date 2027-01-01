@@ -4,7 +4,7 @@ class YearlyBrewHelperTest < ActionView::TestCase
   Brew = Struct.new(:year_summary, :top_profiles, :top_roasters, :top_coffees, :house_recipe, :best_rated_recipe, :days_off_roast, :top_grinder, :origins, :bag_log, :best_rated, :palate, :rhythm, :persona, keyword_init: true) do
     def year = 2026
 
-    def community = Struct.new(:total_shots, :brewers).new(1_040_000, 3781)
+    def community = Struct.new(:brewers).new(3781)
   end
 
   PERSONAS = {
@@ -232,18 +232,6 @@ class YearlyBrewHelperTest < ActionView::TestCase
 
     assert_empty json.scan(/[^\x00-\x7F]/).uniq - ["→", "·", "–", "−"]
     assert_not_includes json, "≈"
-  end
-
-  test "letter shots floor to at most two decimals in millions and show exact counts below a million" do
-    community = ->(shots) { Struct.new(:total_shots, :brewers, :all_time_users, :all_time_shots).new(shots, 1, 1, 1) }
-    shots = ->(count) { letter_2026(Struct.new(:year, :community, :previous_community).new(2026, community.(count), community.(1)))[:shots] }
-
-    assert_equal "1.03 million", shots.(1_034_827)
-    assert_equal "1.03 million", shots.(1_039_999)
-    assert_equal "1.1 million", shots.(1_100_000)
-    assert_equal "1 million", shots.(1_000_000)
-    assert_equal "990,000", shots.(990_000)
-    assert_equal "50,000", shots.(50_000)
   end
 
   test "persona rows are formatted" do

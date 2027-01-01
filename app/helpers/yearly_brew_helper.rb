@@ -175,7 +175,7 @@ module YearlyBrewHelper
   PERSONAS_2026 = {
     machine: {name: "The Machine", line: "Among the busiest grinders anywhere."},
     explorer: {name: "The Explorer", line: "Always another bag to open."},
-    tinkerer: {name: "The Tinkerer", line: "Never met a profile it didn't want to tweak."},
+    tinkerer: {name: "The Tinkerer", line: "Never done tweaking a profile."},
     ritualist: {name: "The Ritualist", line: "Day in, day out."},
     night_owl: {name: "The Night Owl", line: "Espresso after dark."},
     weekend_barista: {name: "The Weekend Barista", line: "Weekends belong to the bar."},
@@ -200,45 +200,7 @@ module YearlyBrewHelper
     ].compact
   end
 
-  def letter_2026(yearly_brew)
-    current = yearly_brew.community
-    previous = yearly_brew.previous_community
-
-    {
-      shots: shots_in_millions_2026(current.total_shots),
-      brewers: count_2026(current.brewers),
-      growth: brewer_growth_2026(current.brewers, previous.brewers),
-      users: compact_floor_2026(current.all_time_users),
-      all_time_shots: compact_floor_2026(current.all_time_shots),
-      final: Time.current >= Time.utc(yearly_brew.year + 1)
-    }
-  end
-
   private
-
-  def compact_floor_2026(number)
-    if number >= 1_000_000
-      "#{number_with_precision((number / 10_000) / 100.0, precision: 2, strip_insignificant_zeros: true)} million"
-    elsif number >= 1000
-      "#{number_with_precision((number / 100) / 10.0, precision: 1, strip_insignificant_zeros: true)}k"
-    else
-      count_2026(number)
-    end
-  end
-
-  def shots_in_millions_2026(shots)
-    if shots >= 1_000_000
-      "#{number_with_precision((shots / 10_000) / 100.0, precision: 2, strip_insignificant_zeros: true)} million"
-    else
-      count_2026(shots)
-    end
-  end
-
-  def brewer_growth_2026(current, previous)
-    growth = ((current - previous) * 100.0 / previous).round if previous.positive?
-
-    growth if growth&.positive?
-  end
 
   def card_2026(id, title, *blocks)
     blocks = blocks.compact

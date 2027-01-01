@@ -19,7 +19,6 @@ class YearlyBrew::CommunityTest < ActiveSupport::TestCase
     community = YearlyBrew::Community.new(2026)
 
     assert_equal [1, 4], community.shot_counts
-    assert_equal 5, community.total_shots
     assert_equal 2, community.brewers
   end
 
@@ -38,12 +37,12 @@ class YearlyBrew::CommunityTest < ActiveSupport::TestCase
     add_shots(user, 2)
     add_shots(user, 3, start_time: Time.utc(2025, 6, 1), created_at: Time.utc(2025, 6, 1))
 
-    assert_equal 2, YearlyBrew::Community.new(2026).total_shots
+    assert_equal [2], YearlyBrew::Community.new(2026).shot_counts
 
     add_shots(user, 1)
 
-    assert_equal 2, YearlyBrew::Community.new(2026).total_shots
-    assert_equal 3, YearlyBrew::Community.new(2025).total_shots
+    assert_equal [2], YearlyBrew::Community.new(2026).shot_counts
+    assert_equal [3], YearlyBrew::Community.new(2025).shot_counts
   end
 
   test "shots uploaded after the year ends no longer move the totals" do
@@ -54,7 +53,6 @@ class YearlyBrew::CommunityTest < ActiveSupport::TestCase
     community = YearlyBrew::Community.new(2026)
 
     assert_equal [2], community.shot_counts
-    assert_equal [2], [community.total_shots]
     assert_equal 1, community.brewers
   end
 
@@ -72,25 +70,6 @@ class YearlyBrew::CommunityTest < ActiveSupport::TestCase
     add_shots(user, 3, start_time: Time.utc(2025, 6, 1), created_at: Time.utc(2026, 3, 1))
 
     assert_equal [2], YearlyBrew::Community.new(2025).shot_counts
-  end
-
-  test "all time totals count users and shots created before the year ends" do
-    travel_to Time.utc(2026, 12, 1) do
-      create_list(:user, 2)
-    end
-    late_user = nil
-    travel_to Time.utc(2027, 1, 5) do
-      late_user = create(:user)
-    end
-    user = User.order(:created_at).first
-    add_shots(user, 2, start_time: Time.utc(2025, 3, 1), created_at: Time.utc(2025, 3, 1))
-    add_shots(user, 3)
-    add_shots(late_user, 4, created_at: Time.utc(2027, 1, 6))
-
-    community = YearlyBrew::Community.new(2026)
-
-    assert_equal 2, community.all_time_users
-    assert_equal 5, community.all_time_shots
   end
 
   test "top_percent returns the smallest bucket the rank fits in" do
@@ -128,7 +107,7 @@ class YearlyBrew::CommunityTest < ActiveSupport::TestCase
   end
 
   def community_with(counts)
-    Rails.cache.write(["yearly_brew_community", "v2", 2026], {shot_counts: counts, all_time_users: 0, all_time_shots: 0})
+    Rails.cache.write(["yearly_brew_community", "v3", 2026], counts)
 
     YearlyBrew::Community.new(2026)
   end
